@@ -63,7 +63,6 @@ The page loads, but the postings come from scripts with no feed, sitemap or job 
 
 | Platform | Companies | What is needed |
 | --- | --- | --- |
-| Workday, job API refused (422) | A10 Networks, Ribbon Communications | A Workday sitemap fallback: both sitemaps list every job |
 | PyjamaHR | Smallcase, Kodo | A PyjamaHR reader |
 | Dover | MixRank, Codingal | A Dover reader |
 | Zappyhire | Federal Bank | A Zappyhire reader |
@@ -105,6 +104,10 @@ These stay `active` and are retried on every crawl. Most have no openings right 
 | --- | --- |
 | Postman | careers page links to no job platform the re-check knows |
 | LinkedIn | banned by the project's crawling rules |
+
+## Back in after a fix
+
+- **A10 Networks, Ribbon Communications** (28 Nov 2026): their Workday job API answers 422, so the crawler now reads the site's sitemap and each job's public page instead. A10 has 36 jobs and Ribbon has 8.
 
 ## Removed as wrong or duplicate
 

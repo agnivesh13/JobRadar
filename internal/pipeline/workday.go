@@ -39,6 +39,13 @@ func (e *Extractor) workdayPage(ctx context.Context, f model.Fetched) (Extracted
 	case f.Failed != "":
 		failure = f.Failed
 	case f.Status != 200:
+		// The first list page refused (Workday's job API answering 422): read
+		// the board's other list, if it has one, as the crawl's first page.
+		if fb := boards.ListFallback(t.BoardType, t.URL, f.Status); isList && t.Depth == 0 && fb != "" {
+			links = []store.SiteLink{{URL: fb, Depth: 0}}
+			out.Note = fmt.Sprintf("job list refused (http %d); reading the sitemap", f.Status)
+			break
+		}
 		failure = fmt.Sprintf("http %d", f.Status)
 	default:
 		body, _, err := e.Store.PageBody(ctx, f.PageID)

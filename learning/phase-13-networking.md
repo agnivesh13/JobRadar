@@ -52,7 +52,11 @@ Cisco, Qualcomm, Nvidia, Cloudflare, Zscaler, Netskope, Fastly and Kong were alr
 
 ### 5. Two Workday sites refuse the job API
 - **Seen:** A10 Networks and Ribbon answer 422 to the job API, even with an empty search.
-- **Not fixed yet:** their robots.txt names a sitemap that lists every job. A Workday sitemap fallback is the next step for both, so they are manual for now.
+- **Fixed afterwards (28 Nov 2026): a Workday sitemap fallback.** A live check showed both tenants refuse the per-job detail API too (422), while the sitemap and each job's public page answer 200, and the public page carries a schema.org JobPosting.
+  - When the first list page of a Workday crawl gets 422, the crawl reads `https://{host}/{site}/siteMap.xml` as its list instead. Each job is then read from its public page with the existing JSON-LD parser (`boards.WorkdaySitemapFallback`, `boards.ListFallback`, `pipeline.workdayPage`).
+  - The sitemap's job URLs have the same form as the URLs the job API gives, so a job is recognised whichever way it was read.
+  - **Problem hit:** the first live crawl saved no jobs. Every job page came back as 117 bytes of JSON, `{"widget":"redirect",...}`. Workday picks the format from the Accept header, and the crawler asks for JSON first (needed for the job APIs). **Fix:** `crawl.Client.FetchHTML` asks for HTML only, and the fetcher uses it for Workday job pages.
+  - **Result:** A10 Networks has 36 jobs (3 in India) and Ribbon has 8 (1 in India); neither has a match yet. Both are active again. The sitemap has no country filter, so every job costs one request.
 
 ### 6. Darwinbox still refuses the crawler
 - **Seen:** MobiKwik's Darwinbox page answered my single check, so it was retried with a real crawl.
@@ -64,5 +68,5 @@ Cisco, Qualcomm, Nvidia, Cloudflare, Zscaler, Netskope, Fastly and Kong were alr
 
 ## What is still open
 
-1. A Workday sitemap fallback (A10, Ribbon), and readers for PyjamaHR, Dover and Zappyhire. See [skipped-companies.md](skipped-companies.md), section 5.
+1. Readers for PyjamaHR, Dover and Zappyhire (the Workday sitemap fallback is done). See [skipped-companies.md](skipped-companies.md), section 5.
 2. About 40 companies on site crawls return no postings. Most build their job lists with scripts.

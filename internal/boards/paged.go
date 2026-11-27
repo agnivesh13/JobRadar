@@ -58,6 +58,16 @@ func IsListPage(boardType, taskURL string) bool {
 	return IsWorkdayList(taskURL)
 }
 
+// ListFallback returns the page to read instead when a list page answered
+// with status, or "" when the board has no other way in.
+func ListFallback(boardType, taskURL string, status int) string {
+	switch boardType {
+	case model.BoardWorkday, "":
+		return WorkdaySitemapFallback(taskURL, status)
+	}
+	return ""
+}
+
 // ParseListPage reads one list page. country ("" = no filter) narrows the
 // crawl to one country on boards that can filter.
 func ParseListPage(boardType string, body []byte, taskURL, country string) (ListPage, error) {

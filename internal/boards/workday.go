@@ -114,10 +114,14 @@ func workdayParts(taskURL string) (u *url.URL, base, rest string, ok bool) {
 	return u, base, "/" + strings.Join(seg[4:], "/"), true
 }
 
-// IsWorkdayList reports whether a task URL is a list page (as opposed to one posting).
+// IsWorkdayList reports whether a task URL is a list page (as opposed to one
+// posting): a page of the job API, or the site's sitemap (the fallback below).
 func IsWorkdayList(taskURL string) bool {
-	_, _, rest, ok := workdayParts(taskURL)
-	return ok && rest == "/jobs"
+	if _, _, rest, ok := workdayParts(taskURL); ok {
+		return rest == "/jobs"
+	}
+	_, ok := workdaySitemapSite(taskURL)
+	return ok
 }
 
 // workdayListURL names one list page. The offset and the facet filter live in
@@ -182,6 +186,9 @@ type WorkdayList struct {
 // crawl to one country when the site offers a matching location filter.
 func ParseWorkdayList(body []byte, taskURL, country string) (WorkdayList, error) {
 	var out WorkdayList
+	if site, ok := workdaySitemapSite(taskURL); ok {
+		return parseWorkdaySitemap(body, taskURL, site)
+	}
 	u, base, rest, ok := workdayParts(taskURL)
 	if !ok || rest != "/jobs" {
 		return out, fmt.Errorf("not a workday list url: %s", taskURL)
@@ -295,6 +302,9 @@ func hasWord(s, word string) bool {
 func ParseWorkdayJob(body []byte, taskURL string) (model.RawJob, error) {
 	var job model.RawJob
 	_, base, rest, ok := workdayParts(taskURL)
+	if !ok && IsWorkdayJobPage(taskURL) {
+		return parseWorkdayJobPage(body, taskURL)
+	}
 	if !ok {
 		return job, fmt.Errorf("not a workday posting url: %s", taskURL)
 	}
@@ -334,6 +344,94 @@ func ParseWorkdayJob(body []byte, taskURL string) (model.RawJob, error) {
 		job.PostedAt = &t
 	}
 	return job, nil
+}
+
+// ---- sitemap fallback ------------------------------------------------------
+//
+// Some tenants answer 422 to every job API request from the crawler, both the
+// list and a posting's detail, while their public pages answer normally.
+// Checked live on 28 Nov 2026 for A10 Networks (osv-a10networks.wd503,
+// A10CareerSite, 36 jobs) and Ribbon (vhr-genband.wd1, ribboncareers, 8 jobs):
+//
+//	robots.txt: "Sitemap: https://{host}/{site}/siteMap.xml", "Allow: /{site}/"
+//	sitemap:    <loc>https://{host}/{site}/job/{location}/{title}_{id}</loc>, every job
+//	job page:   HTML with a schema.org JobPosting (title, description,
+//	            datePosted, employmentType, jobLocation)
+//
+// So when the first list page of a crawl is refused with 422, the crawl reads
+// the sitemap instead, and each posting's public page instead of its detail.
+// The posting URLs are the same public URLs the job API gives, so jobs are
+// recognised whichever way they were read. The sitemap has no country
+// filter: every job costs one request (bounded by WorkdayMaxPages).
+
+// WorkdaySitemapFallback returns the sitemap to read when the job API refused
+// a list page with this status, or "" when there is no fallback.
+func WorkdaySitemapFallback(taskURL string, status int) string {
+	_, base, rest, ok := workdayParts(taskURL)
+	if !ok || rest != "/jobs" || status != 422 {
+		return ""
+	}
+	return workdayPublicBase(base) + "/siteMap.xml"
+}
+
+// workdaySitemapSite returns the site name of a Workday sitemap URL.
+func workdaySitemapSite(taskURL string) (string, bool) {
+	u, err := url.Parse(taskURL)
+	if err != nil || !strings.HasSuffix(strings.ToLower(u.Host), ".myworkdayjobs.com") {
+		return "", false
+	}
+	seg := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	if len(seg) != 2 || seg[0] == "" || seg[1] != "siteMap.xml" {
+		return "", false
+	}
+	return seg[0], true
+}
+
+// IsWorkdayJobPage reports whether a URL is a posting's public page,
+// https://{host}/{site}/job/... Asked for JSON, it answers a redirect stub
+// ({"widget":"redirect",...}), so it must be fetched asking for HTML.
+func IsWorkdayJobPage(taskURL string) bool {
+	u, err := url.Parse(taskURL)
+	if err != nil || !strings.HasSuffix(strings.ToLower(u.Host), ".myworkdayjobs.com") {
+		return false
+	}
+	seg := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	return len(seg) >= 3 && seg[0] != "" && seg[1] == "job" && seg[len(seg)-1] != ""
+}
+
+func parseWorkdaySitemap(body []byte, taskURL, site string) (WorkdayList, error) {
+	var out WorkdayList
+	u, _ := url.Parse(taskURL)
+	locs := SitemapURLs(body)
+	if len(locs) == 0 {
+		return out, fmt.Errorf("the sitemap lists nothing")
+	}
+	prefix := "/" + site + "/job/"
+	for _, loc := range locs {
+		l, err := url.Parse(loc)
+		if err != nil || !strings.EqualFold(l.Host, u.Host) || !strings.HasPrefix(l.Path, prefix) || !IsWorkdayJobPage(loc) {
+			continue
+		}
+		out.Postings = append(out.Postings, WorkdayPosting{URL: loc, DetailURL: loc})
+	}
+	return out, nil
+}
+
+// parseWorkdayJobPage reads the JobPosting data of a posting's public page.
+func parseWorkdayJobPage(body []byte, taskURL string) (model.RawJob, error) {
+	u, err := url.Parse(taskURL)
+	if err != nil {
+		return model.RawJob{}, err
+	}
+	for _, m := range ldJSONRe.FindAllSubmatch(body, -1) {
+		if jobs := JobPostings(m[1], u); len(jobs) > 0 {
+			job := jobs[0]
+			job.URL = taskURL // the sitemap's address, the same form the job API gives
+			job.Description = clip(job.Description)
+			return job, nil
+		}
+	}
+	return model.RawJob{}, fmt.Errorf("job page has no JobPosting data")
 }
 
 // ---- finding the career sites of a tenant ---------------------------------

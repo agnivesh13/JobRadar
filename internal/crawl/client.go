@@ -98,6 +98,21 @@ func NewClient(userAgent string, limiter Limiter, timeout time.Duration, maxBody
 // A 4xx is returned as a normal Result; 429, 5xx and network errors come back
 // as *RetryableError after the domain has been slowed down.
 func (c *Client) Fetch(ctx context.Context, rawURL string) (*Result, error) {
+	return c.fetch(ctx, rawURL, acceptAny)
+}
+
+// FetchHTML is Fetch asking for the HTML page only. Some sites (Workday job
+// pages) answer a JSON stub to a client that prefers JSON.
+func (c *Client) FetchHTML(ctx context.Context, rawURL string) (*Result, error) {
+	return c.fetch(ctx, rawURL, acceptHTML)
+}
+
+const (
+	acceptAny  = "application/json, text/html;q=0.9, */*;q=0.5"
+	acceptHTML = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"
+)
+
+func (c *Client) fetch(ctx context.Context, rawURL, accept string) (*Result, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return nil, fmt.Errorf("bad url %q", rawURL)
@@ -112,7 +127,7 @@ func (c *Client) Fetch(ctx context.Context, rawURL string) (*Result, error) {
 	if !allowed {
 		return nil, ErrRobots
 	}
-	return c.do(ctx, http.MethodGet, u, nil)
+	return c.do(ctx, http.MethodGet, u, nil, accept)
 }
 
 // PostJSON sends one JSON POST under the same rules as Fetch. Some job boards
@@ -132,7 +147,7 @@ func (c *Client) PostJSON(ctx context.Context, rawURL string, body []byte) (*Res
 	if !allowed {
 		return nil, ErrRobots
 	}
-	return c.do(ctx, http.MethodPost, u, body)
+	return c.do(ctx, http.MethodPost, u, body, acceptAny)
 }
 
 // Allow runs every politeness check for a URL without downloading it: the
@@ -158,11 +173,11 @@ func (c *Client) Allow(ctx context.Context, rawURL string) error {
 
 // get is one rate-limited GET with no robots check (used for robots.txt itself).
 func (c *Client) get(ctx context.Context, u *url.URL) (*Result, error) {
-	return c.do(ctx, http.MethodGet, u, nil)
+	return c.do(ctx, http.MethodGet, u, nil, acceptAny)
 }
 
 // do is one rate-limited request with no robots check.
-func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []byte) (*Result, error) {
+func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []byte, accept string) (*Result, error) {
 	domain := strings.ToLower(u.Hostname())
 	if err := c.Limiter.Wait(ctx, domain); err != nil {
 		return nil, err
@@ -179,7 +194,7 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []by
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
-	req.Header.Set("Accept", "application/json, text/html;q=0.9, */*;q=0.5")
+	req.Header.Set("Accept", accept)
 
 	res, err := c.HTTP.Do(req)
 	if err != nil {

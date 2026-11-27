@@ -152,3 +152,54 @@ func TestWorkdaySites(t *testing.T) {
 		t.Error("an error body names no sites")
 	}
 }
+
+// A10 Networks' tenant answers 422 to the job API; its sitemap and public job
+// pages are read instead (live responses of 28 Nov 2026, trimmed).
+func TestWorkdaySitemapFallback(t *testing.T) {
+	const (
+		host = "https://osv-a10networks.wd503.myworkdayjobs.com"
+		api  = host + "/wday/cxs/osv-a10networks/A10CareerSite/jobs?offset=0"
+		sm   = host + "/A10CareerSite/siteMap.xml"
+		job  = host + "/A10CareerSite/job/India---New-Delhi---Remote/Enterprise-Account-Executive--Hyderabad_R-101240"
+	)
+	if got := ListFallback(model.BoardWorkday, api, 422); got != sm {
+		t.Errorf("fallback = %q, want %q", got, sm)
+	}
+	if got := ListFallback(model.BoardWorkday, api, 500); got != "" {
+		t.Errorf("a server error is retried, not replaced: %q", got)
+	}
+	if got := ListFallback(model.BoardWorkday, job, 422); got != "" {
+		t.Errorf("a posting has no fallback: %q", got)
+	}
+	if !IsListPage(model.BoardWorkday, sm) || IsListPage(model.BoardWorkday, job) {
+		t.Error("the sitemap is a list page and a job page is not")
+	}
+	if _, _, ok := WorkdayRequest(sm); ok {
+		t.Error("the sitemap is a plain GET, not a job API POST")
+	}
+
+	list, err := ParseListPage(model.BoardWorkday, load(t, "workday_sitemap_a10.xml"), sm, "India")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Postings) != 4 || list.Next != "" || list.Refine != "" {
+		t.Fatalf("got %d postings, next %q, refine %q", len(list.Postings), list.Next, list.Refine)
+	}
+	if p := list.Postings[0]; p.URL != job || p.DetailURL != job {
+		t.Errorf("posting = %+v", p)
+	}
+
+	j, err := ParseJobPage(model.BoardWorkday, load(t, "workday_page_a10.html"), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Title != "Strategic Account Executive: New Delhi" || j.URL != job || !strings.Contains(j.Location, "India") {
+		t.Errorf("unexpected job: %q @ %q (%s)", j.Title, j.Location, j.URL)
+	}
+	if j.PostedAt == nil || j.PostedAt.Format("2006-01-02") != "2026-10-27" {
+		t.Errorf("posted = %v", j.PostedAt)
+	}
+	if len(j.Description) < 500 || strings.ContainsAny(j.Description, "<>") || strings.Contains(j.Description, "&amp;") {
+		t.Errorf("description not cleaned: %.200q", j.Description)
+	}
+}
