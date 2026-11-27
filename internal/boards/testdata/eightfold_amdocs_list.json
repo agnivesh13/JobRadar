@@ -1,0 +1,30 @@
+{
+ "status": 200,
+ "data": {
+  "count": 10,
+  "positions": [
+   {
+    "id": 563431015221080,
+    "displayJobId": "214123",
+    "name": "Tax Expert",
+    "locations": [
+     "India- Pune (Amdocs Site)",
+     "Pune"
+    ],
+    "postedTs": 1795419048,
+    "department": null
+   },
+   {
+    "id": 563431014933815,
+    "displayJobId": "213469",
+    "name": "Fiber Engineer",
+    "locations": [
+     "Gurgaon,India",
+     "Pune, Maharashtra, India"
+    ],
+    "postedTs": 1795364652,
+    "department": null
+   }
+  ]
+ }
+}

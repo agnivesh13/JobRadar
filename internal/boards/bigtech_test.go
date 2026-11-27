@@ -286,3 +286,45 @@ func TestEightfoldHSBC(t *testing.T) {
 		t.Error("a page that reports positions but holds none must be an error")
 	}
 }
+
+// Ericsson (27 Nov 2026) is on Eightfold's PCSX API, like Microsoft and Qualcomm.
+func TestEightfoldEricsson(t *testing.T) {
+	b, tok, ok := Detect("https://jobs.ericsson.com/careers")
+	if !ok || b != model.BoardEightfold || tok != "jobs.ericsson.com/ericsson.com" || DisplayName(b, tok) != "Ericsson" {
+		t.Fatalf("Detect = %q %q %v", b, tok, ok)
+	}
+	first := "https://jobs.ericsson.com/api/pcsx/search?domain=ericsson.com&query=&start=0&location=India"
+	list, err := ParseListPage(b, load(t, "eightfold_ericsson_list.json"), first, "India")
+	if err != nil || len(list.Postings) != 2 || list.Next == "" {
+		t.Fatalf("list = %+v, %v", list, err)
+	}
+	p := list.Postings[0]
+	if p.URL != "https://jobs.ericsson.com/careers/job/563121774614565" || !strings.Contains(p.DetailURL, "/api/pcsx/position_details?position_id=563121774614565") {
+		t.Errorf("posting = %+v", p)
+	}
+	j, err := ParseJobPage(b, load(t, "eightfold_ericsson_job.json"), p.DetailURL)
+	if err != nil || j.Title != "Senior RF Developer - Base station Antennas" || !strings.Contains(j.Location, "India") || len(j.Description) < 500 || j.PostedAt == nil {
+		t.Errorf("job = %+v, %v", j, err)
+	}
+}
+
+// Amdocs (PCSX) and NetApp (older apply API), checked 27 Nov 2026.
+func TestEightfoldAmdocsNetApp(t *testing.T) {
+	b, tok, ok := Detect("https://jobs.amdocs.com/careers")
+	if !ok || b != model.BoardEightfold || tok != "jobs.amdocs.com/amdocs.com" || DisplayName(b, tok) != "Amdocs" {
+		t.Fatalf("Detect = %q %q %v", b, tok, ok)
+	}
+	list, err := ParseListPage(b, load(t, "eightfold_amdocs_list.json"), "https://jobs.amdocs.com/api/pcsx/search?domain=amdocs.com&query=&start=0&location=India", "India")
+	if err != nil || len(list.Postings) != 2 || list.Postings[0].URL != "https://jobs.amdocs.com/careers/job/563431015221080" {
+		t.Fatalf("amdocs list = %+v, %v", list, err)
+	}
+	b, tok, ok = Detect("https://netapp.eightfold.ai/careers")
+	if !ok || tok != "netapp.eightfold.ai/netapp.com" || DisplayName(b, tok) != "NetApp" {
+		t.Fatalf("Detect = %q %q %v", b, tok, ok)
+	}
+	list, err = ParseListPage(b, load(t, "eightfold_netapp_list.json"), "https://netapp.eightfold.ai/api/apply/v2/jobs?domain=netapp.com&start=0&num=10&location=India", "India")
+	if err != nil || len(list.Postings) != 2 || list.Next == "" ||
+		list.Postings[0].URL != "https://netapp.eightfold.ai/careers/job/43057794" || !strings.Contains(list.Postings[0].DetailURL, "/api/apply/v2/jobs/43057794") {
+		t.Fatalf("netapp list = %+v, %v", list, err)
+	}
+}

@@ -38,6 +38,16 @@ var skillTerms = map[string]string{
 	"probability": "statistics", "low latency": "low latency", "low-latency": "low latency",
 	"data pipelines": "data pipelines", "data pipeline": "data pipelines", "etl": "data pipelines",
 	"shap": "shap", "xgboost": "gradient boosting", "gradient boosting": "gradient boosting",
+	// Computer networking (phase 13).
+	"computer networks": "networking", "computer networking": "networking", "network programming": "networking",
+	"tcp/ip": "tcp/ip", "tcp": "tcp/ip", "udp": "tcp/ip", "ipv4": "ip", "ipv6": "ip",
+	"routing": "routing", "switching": "switching", "bgp": "bgp", "ospf": "ospf", "mpls": "mpls",
+	"vlan": "vlan", "vxlan": "vlan", "sdn": "sdn", "software defined networking": "sdn",
+	"dns": "dns", "dhcp": "dhcp", "firewall": "firewall", "firewalls": "firewall", "vpn": "vpn", "ipsec": "vpn",
+	"load balancing": "load balancing", "load balancer": "load balancing",
+	"network security": "network security", "ccna": "ccna", "ccnp": "ccna", "wireshark": "wireshark",
+	"socket programming": "sockets", "sockets": "sockets", "dpdk": "dpdk", "ebpf": "ebpf",
+	"5g": "5g", "lte": "lte", "wi-fi": "wi-fi", "wifi": "wi-fi",
 }
 
 var (

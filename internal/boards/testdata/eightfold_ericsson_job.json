@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "data": {
+  "id": 563121774614565,
+  "displayJobId": "781189",
+  "name": "Senior RF Developer - Base station Antennas",
+  "postedTs": 1790584707,
+  "department": "76 Product Development",
+  "jobDescription": "<div><div style=\"padding: 10px 0px;border: 1px solid transparent;\"><div style=\"font-size:16px;word-wrap: break-word;\"><h2 style=\"font-size: 1em; margin: 0px\">Join our Team</h2>\r</div><div><p>Join our cutting-edge antenna development team and play a key role in shaping the future of mobile communication. We’re looking for a passionate RF Developer to drive innovation in radiator and antenna front-end design within our product development organization.</p><p>As an RF Developer, you will focus on developing radiating elements and passive radiation pattern-shaping structures for our mobile communication base station antennas. You’ll be involved in the entire development cycle—from concept to integration—working with state-of-the-art simulation tools and collaborating in cross-functional, international teams where innovation and continuous improvement are part of everyday life.</p><p> </p><p><strong>What You’ll Do:</strong></p><p>    Design, simulate, and verify radiating components for passive multiband base station antennas and active antenna systems<br>    Drive the 3D simulation and development of radiating components from initial concept to mass production<br>    Integrate and optimize radiating elements within the overall antenna system<br>    Conduct and support RF measurements on hardware prototypes<br>    Document and present results clearly within project and department teams<br>    Collaborate with stakeholders to support troubleshooting and technical guidance<br>    Continuously improve component design, performance, and cost-efficiency<br>    Work closely within cross-functional, global teams to share knowledge and innovate together</p><p> </p><p><strong>What you bring:</strong></p><p>    Bachelor's with relevant experience, or a Master’s/University degree in Electrical Engineering or related field with a strong RF background<br>    Proven experience in RF and antenna design<br>    Solid understanding of radiating component development and integration<br>    Expertise in 3D EM simulation tools (e.g., CST Microwave Studio, Ansys HFSS)<br>    Experience with 2D simulation tools (e.g., AWR Microwave Office, Keysight ADS)<br>    Basic knowledge of RF and antenna measurement techniques<br>    Strong analytical and problem-solving skills<br>    Highly motivated, with a structured and self-driven work style<br>    Excellent teamwork and communication skills in an international environment<br>    Proficiency in English, both written and spoken</p><p> </p><p><strong>Nice to Have</strong></p><p>    Experience with RF filter design or frequency selective surfaces (FSS)<br>    Familiarity with machine learning and optimization algorithms<br>    Knowledge of MATLAB, Python<br>    Understanding of PIM/EMC design and measurements<br>    German language skills are a plus</p><p> </p><p><strong>The role requires relocation to Rosenheim, Germany.</strong></p></div></div></div>",
+  "workLocationOption": "onsite",
+  "publicUrl": "https://jobs.ericsson.com/careers/job/563121774614565",
+  "positionUrl": "/careers/job/563121774614565",
+  "locations": [
+   "Dimapur,Nagaland,India",
+   "Kolkata,West Bengal,India",
+   "Durgapur,West Bengal,India"
+  ]
+ }
+}

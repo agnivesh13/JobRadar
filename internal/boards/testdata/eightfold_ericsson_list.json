@@ -1,0 +1,30 @@
+{
+ "status": 200,
+ "data": {
+  "count": 112,
+  "positions": [
+   {
+    "id": 563121774614565,
+    "displayJobId": "781189",
+    "name": "Senior RF Developer - Base station Antennas",
+    "postedTs": 1790584707,
+    "department": "76 Product Development",
+    "locations": [
+     "Timisoara,Timisoara,Romania",
+     "Herzogenrath,North Rhine Westphalia,Germany",
+     "Düsseldorf,North Rhine Westphalia,Germany"
+    ]
+   },
+   {
+    "id": 563121777486913,
+    "displayJobId": "793140",
+    "name": "Circle Optimization Lead",
+    "postedTs": 1795776923,
+    "department": "82 Service Delivery",
+    "locations": [
+     "Hyderabad,Andhra Pradesh,India"
+    ]
+   }
+  ]
+ }
+}

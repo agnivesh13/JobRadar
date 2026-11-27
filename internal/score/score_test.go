@@ -144,6 +144,15 @@ func TestFitScoreOrdering(t *testing.T) {
 	}
 }
 
+func TestNetworkingSkills(t *testing.T) {
+	got := skillsIn("Strong grasp of TCP/IP, BGP and OSPF; VXLAN fabrics; Wireshark; CCNA preferred.")
+	for _, want := range []string{"tcp/ip", "bgp", "ospf", "vlan", "wireshark", "ccna"} {
+		if !got[want] {
+			t.Errorf("missing skill %q in %v", want, got)
+		}
+	}
+}
+
 func TestSkillsIn(t *testing.T) {
 	got := skillsIn("We use C++, Node.js, PostgreSQL and React. Please express interest in the rest of the team.")
 	for _, want := range []string{"c++", "node.js", "postgres", "react"} {

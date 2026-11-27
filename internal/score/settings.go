@@ -35,6 +35,7 @@ func Defaults() Settings {
 			"machine learning", "ml", "ai", "data scientist", "data engineer", "data analyst", "data science",
 			"quant", "quantitative", "trading", "researcher", "research engineer", "research scientist", "product analyst",
 			"devops", "sre", "site reliability", "platform", "infrastructure", "cloud",
+			"network", "networking", "noc", "network security", "security analyst", "soc analyst",
 		},
 		ExcludeKeywords: []string{
 			"senior", "sr", "staff", "principal", "lead", "manager", "director", "head", "vp", "vice president",

@@ -227,7 +227,9 @@ type Job struct {
 
 // UpsertJob is idempotent on the fingerprint: the first delivery inserts, any
 // repeat only refreshes last_seen. A second URL for the same job is kept in
-// alt_urls; a changed description sets updated_at.
+// alt_urls; a changed description sets updated_at. Postings of a removed
+// company are dropped: a crawl still in flight when the company is removed
+// would otherwise save (or reopen) jobs that RemoveCompany just closed.
 func (s *Store) UpsertJob(ctx context.Context, j Job) (id int64, inserted bool, err error) {
 	if j.Flags == nil {
 		j.Flags = []string{}
@@ -241,7 +243,8 @@ func (s *Store) UpsertJob(ctx context.Context, j Job) (id int64, inserted bool, 
 		INSERT INTO jobs (company_id, url, title, location, remote, department, experience,
 			salary_min, salary_max, salary_state, salary_text, description, desc_hash, posted_at,
 			last_crawl_id, matched, flags, fit_score, fit_reason, fingerprint)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,''),$12,$13,$14,$15,$16,$17,$18,$19,$20)
+		SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,''),$12,$13,$14,$15,$16,$17,$18,$19,$20
+		WHERE EXISTS (SELECT 1 FROM companies WHERE id = $1 AND status <> 'removed')
 		ON CONFLICT (fingerprint) DO UPDATE SET
 			last_seen_at  = now(),
 			last_crawl_id = EXCLUDED.last_crawl_id,
@@ -268,6 +271,9 @@ func (s *Store) UpsertJob(ctx context.Context, j Job) (id int64, inserted bool, 
 		j.CompanyID, j.URL, j.Title, j.Location, j.Remote, j.Department, j.Experience,
 		j.SalaryMin, j.SalaryMax, j.SalaryState, j.SalaryText, j.Description, j.DescHash, j.PostedAt,
 		j.CrawlID, j.Matched, j.Flags, j.FitScore, j.FitReason, j.Fingerprint).Scan(&id, &inserted)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil // the company was removed while its crawl was in flight
+	}
 	return id, inserted, err
 }
 

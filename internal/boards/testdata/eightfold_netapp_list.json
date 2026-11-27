@@ -1,0 +1,27 @@
+{
+ "count": 72,
+ "positions": [
+  {
+   "id": 43057794,
+   "name": "Senior Software Engineer (Cloud-Native Services, Go, C, C++, Kubernetes, AWS/Azure)",
+   "location": "Bangalore, India Office (BANGALORE)",
+   "locations": [
+    "Bangalore, India Office (BANGALORE)"
+   ],
+   "t_create": 1783660979,
+   "canonicalPositionUrl": "https://netapp.eightfold.ai/careers/job/43057794",
+   "department": "IC 4"
+  },
+  {
+   "id": 41240606,
+   "name": "Sr. ServiceNow ITOM Developer",
+   "location": "Bangalore, India Office (BANGALORE)",
+   "locations": [
+    "Bangalore, India Office (BANGALORE)"
+   ],
+   "t_create": 1775561848,
+   "canonicalPositionUrl": "https://netapp.eightfold.ai/careers/job/41240606",
+   "department": "IC 4"
+  }
+ ]
+}
