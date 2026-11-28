@@ -90,6 +90,14 @@ func DisplayName(boardType, token string) string {
 			return h.name
 		}
 		return strings.SplitN(token, ".", 2)[0]
+	case model.BoardPyjamaHR:
+		name, _, _ := strings.Cut(token, "/")
+		return name
+	case model.BoardZappyhire:
+		if h, ok := zappyhireHosts[strings.ToLower(token)]; ok {
+			return h.name
+		}
+		return strings.SplitN(token, ".", 2)[0]
 	case model.BoardEightfold:
 		host, domain, _ := strings.Cut(token, "/")
 		if h, ok := eightfoldHosts[host]; ok {

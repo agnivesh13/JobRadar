@@ -25,7 +25,7 @@ const MaxPagedPages = WorkdayMaxPages
 func Paged(boardType string) bool {
 	switch boardType {
 	case model.BoardWorkday, model.BoardDarwinbox, model.BoardSmartRecruiters, model.BoardAmazon, model.BoardEightfold, model.BoardApple, model.BoardOracle,
-		model.BoardPhenom, model.BoardSitemap:
+		model.BoardPhenom, model.BoardSitemap, model.BoardPyjamaHR:
 		return true
 	}
 	return false
@@ -54,6 +54,8 @@ func IsListPage(boardType, taskURL string) bool {
 		return isPhenomList(u)
 	case model.BoardSitemap:
 		return isSitemapList(u)
+	case model.BoardPyjamaHR:
+		return isPyjamahrList(u)
 	}
 	return IsWorkdayList(taskURL)
 }
@@ -92,6 +94,8 @@ func ParseListPage(boardType string, body []byte, taskURL, country string) (List
 		return parsePhenomList(body, u, country)
 	case model.BoardSitemap:
 		return parseSitemapList(body, u)
+	case model.BoardPyjamaHR:
+		return parsePyjamahrList(body, u)
 	case model.BoardWorkday, "":
 		return ParseWorkdayList(body, taskURL, country)
 	}
@@ -119,6 +123,8 @@ func ParseJobPage(boardType string, body []byte, taskURL string) (model.RawJob, 
 		return parsePhenomJob(body, u)
 	case model.BoardSitemap:
 		return parseSitemapJob(body, u)
+	case model.BoardPyjamaHR:
+		return parsePyjamahrJob(body, u)
 	case model.BoardWorkday, "":
 		return ParseWorkdayJob(body, taskURL)
 	}

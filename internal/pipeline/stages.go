@@ -40,6 +40,8 @@ func (f *Fetcher) Handle(ctx context.Context, t model.FetchTask) (model.Fetched,
 	var err error
 	if endpoint, payload, ok := boards.WorkdayRequest(t.URL); ok && t.Kind == model.KindWorkday {
 		res, err = f.Client.PostJSON(ctx, endpoint, payload) // a Workday list page is a POST
+	} else if payload, ok := boards.ZappyhireRequest(t.URL); ok && t.Kind == model.KindBoardFeed {
+		res, err = f.Client.PostJSON(ctx, t.URL, payload) // Zappyhire's job list is a POST
 	} else if t.Kind == model.KindWorkday && boards.IsWorkdayJobPage(t.URL) {
 		res, err = f.Client.FetchHTML(ctx, t.URL) // its public page (sitemap fallback); JSON gets a stub
 	} else {

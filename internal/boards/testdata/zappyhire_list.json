@@ -1,0 +1,145 @@
+{
+ "status": 1,
+ "errors": "",
+ "results": {
+  "open_jobs": [
+   {
+    "id": 3412,
+    "title": "FedNext Program (For Fresher Category)",
+    "skills": [],
+    "experience_field": "Freshers & Experienced",
+    "description": "<p>Federal Bank’s FedNext initiative is a flagship career program designed to recruit dynamic Experienced &amp; Fresher candidates into relationship banking roles.</p>",
+    "applied_datetime": null,
+    "is_recruiter_mapped": false,
+    "easy_apply": false,
+    "job_url": "https://fedregister.zappyhire.com/start/3409/cl/ad",
+    "candidate_job": null,
+    "candidate_job_status": null,
+    "candidate_job_display_status": null,
+    "designation": "Associate Officer (Sales) - FedNext Program (Freshers)",
+    "job_portal_free_text": [
+     {
+      "label": "Annual CTC",
+      "value": "Up to ₹6.70 Lakh"
+     }
+    ],
+    "engagement_type": "Full Time",
+    "job_portal_published_datetime": "30.09.2026",
+    "registration_closing_datetime": null,
+    "is_registration_closed": false,
+    "rr_docs": [
+     {
+      "is_active": true,
+      "url": "https://zappyhiremobile-userfiles-mobilehub-213778182.s3.amazonaws.com/FedNext_Brochure_yr5w4q3_rr_2418.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAS6G5UDZFA3W2UCPR%2F20261128%2Fap-south-1%2Fs3%2Faws4_request&X-Amz-Date=20261128T034229Z&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=3ad89e3cfef9cf3c845244dec437e7908dd651f2e00146de7cf1f3b7577f17cd",
+      "type_id": 2418,
+      "type": "rr",
+      "doc_title": "Notification",
+      "document_type": 196
+     },
+     {
+      "is_active": true,
+      "url": "https://zappyhiremobile-userfiles-mobilehub-213778182.s3.amazonaws.com/FedNext_Annexure_I00hLWy_rr_2418.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAS6G5UDZFA3W2UCPR%2F20261128%2Fap-south-1%2Fs3%2Faws4_request&X-Amz-Date=20261128T034229Z&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=475937c985d4163d84a7487d0549ec2819608648a32e682fbb99f4a304ac9b4e",
+      "type_id": 2418,
+      "type": "rr",
+      "doc_title": "Annexure",
+      "document_type": 197
+     }
+    ],
+    "deployment_location": "As per Notification & Annexure",
+    "qualification": "At least 50% in Graduation",
+    "external_job_link": null,
+    "rr_type": "Advertisement",
+    "candidate_id": null
+   },
+   {
+    "id": 3489,
+    "title": "Branch Head",
+    "skills": [],
+    "experience_field": "5 years experience in any Scheduled Commercial Bank",
+    "description": "<p>Federal Bank, one of India's leading private sector Banks, invites online applications from experienced professionals to join our team across various locations in India.</p>",
+    "applied_datetime": null,
+    "is_recruiter_mapped": false,
+    "easy_apply": false,
+    "job_url": "https://fedregister.zappyhire.com/start/3489/cl/la",
+    "candidate_job": null,
+    "candidate_job_status": null,
+    "candidate_job_display_status": null,
+    "designation": "Branch Head",
+    "job_portal_free_text": [
+     {
+      "label": "Scale Offered",
+      "value": "As per recruitment notification"
+     },
+     {
+      "label": "Annual CTC",
+      "value": "As per recruitment notification"
+     }
+    ],
+    "engagement_type": "Full Time",
+    "job_portal_published_datetime": "16.11.2026",
+    "registration_closing_datetime": "23.59, 30th November 2026",
+    "is_registration_closed": false,
+    "rr_docs": [
+     {
+      "is_active": true,
+      "url": "https://zappyhiremobile-userfiles-mobilehub-213778182.s3.amazonaws.com/Branch%20Banking%20%26%20Specialist%20Roles%20Recruitment-2_0pvlsXn_rr_2438.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAS6G5UDZFA3W2UCPR%2F20261128%2Fap-south-1%2Fs3%2Faws4_request&X-Amz-Date=20261128T034229Z&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=30420e0098b4bf2b83998bd4c9b92be520f627d524a60114b6e2953761c6c58e",
+      "type_id": 2438,
+      "type": "rr",
+      "doc_title": "Recruitment Notification",
+      "document_type": 197
+     }
+    ],
+    "deployment_location": "As per recruitment notification",
+    "qualification": "Minimum aggregate of 50% for either Graduation or Post Graduation",
+    "external_job_link": null,
+    "rr_type": "Lateral",
+    "candidate_id": null
+   },
+   {
+    "id": 3486,
+    "title": "Credit Analyst",
+    "skills": [],
+    "experience_field": "3 years experience in Credit analyst role",
+    "description": "",
+    "applied_datetime": null,
+    "is_recruiter_mapped": false,
+    "easy_apply": false,
+    "job_url": "https://fedregister.zappyhire.com/start/3486/cl/la",
+    "candidate_job": null,
+    "candidate_job_status": null,
+    "candidate_job_display_status": null,
+    "designation": "Credit Analyst",
+    "job_portal_free_text": [
+     {
+      "label": "Scale Offered",
+      "value": "As per recruitment notification"
+     },
+     {
+      "label": "Annual CTC",
+      "value": "As per recruitment notification"
+     }
+    ],
+    "engagement_type": "Full Time",
+    "job_portal_published_datetime": "16.11.2026",
+    "registration_closing_datetime": "23.59, 30th November 2026",
+    "is_registration_closed": false,
+    "rr_docs": [
+     {
+      "is_active": true,
+      "url": "https://zappyhiremobile-userfiles-mobilehub-213778182.s3.amazonaws.com/Branch%20Banking%20%26%20Specialist%20Roles%20Recruitment-2_RHLvXmT_rr_2442.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAS6G5UDZFA3W2UCPR%2F20261128%2Fap-south-1%2Fs3%2Faws4_request&X-Amz-Date=20261128T034229Z&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=e193bde49cfda83a93557a5a19c53960afc2972488ab393634582eb4a177fb35",
+      "type_id": 2442,
+      "type": "rr",
+      "doc_title": "Recruitment Notification",
+      "document_type": 196
+     }
+    ],
+    "deployment_location": "As per recruitment notification",
+    "qualification": "Postgraduate Degree in Finance/Accounting related courses (min 50% in UG or PG) or CA",
+    "external_job_link": null,
+    "rr_type": "Lateral",
+    "candidate_id": null
+   }
+  ],
+  "registration_open_jobs_count": 9
+ }
+}

@@ -19,6 +19,8 @@ const (
 	BoardOracle          = "oraclehcm"
 	BoardPhenom          = "phenom"
 	BoardSitemap         = "sitemap" // a job list read from the sitemap, one HTML page per job
+	BoardPyjamaHR        = "pyjamahr"
+	BoardZappyhire       = "zappyhire"
 	BoardCustom          = "custom"
 	BoardUnknown         = "unknown"
 )

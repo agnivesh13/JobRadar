@@ -45,6 +45,7 @@ These are never crawled while the rule stands. **Retry:** read the site's robots
 | Fortinet | disallows everything on fortinet.com |
 | Palo Alto Networks | disallows its Workday site, /panwexternalcareers/ |
 | RocketSDR | careers page needs a login |
+| MixRank, Codingal | jobs are on Dover, whose job pages are empty app shells; the data comes only from Dover's /api/, which robots.txt disallows (checked 28 Nov 2026) |
 
 ## 4. The job list is built by scripts with no public data to read
 
@@ -63,9 +64,6 @@ The page loads, but the postings come from scripts with no feed, sitemap or job 
 
 | Platform | Companies | What is needed |
 | --- | --- | --- |
-| PyjamaHR | Smallcase, Kodo | A PyjamaHR reader |
-| Dover | MixRank, Codingal | A Dover reader |
-| Zappyhire | Federal Bank | A Zappyhire reader |
 | BrassRing | UBS | Paging needs a session cookie; probably stays manual |
 | Avature | Macquarie | A reader for its job pages |
 | Older SuccessFactors (career10) | Radisys | A reader for that layout |
@@ -91,7 +89,7 @@ These stay `active` and are retried on every crawl. Most have no openings right 
   - Franklin Templeton (both sites)
   - Equifax (Campus)
   - Calix (ExternalInternational)
-- **Job boards with nothing open:** Kustomer (Ashby), Fi Money (its Lever board is empty).
+- **Job boards with nothing open:** Kustomer (Ashby), Fi Money (its Lever board is empty), Smallcase (PyjamaHR, 0 jobs on 28 Nov 2026).
 - **Site crawls that found no job links:**
   - Startups: Urban Company, Juspay, Zerodha, Chargebee, Boba Bhai, Jump, Adalat AI, Optifye.ai, JohnAIC, Leena AI, Bharat Semi, Drip Capital, Landeed, Rivia.AI, AlgoUniversity, Explorex, OneFin, Olyv, Cosine Robots, GoSats, Green Aero, GIVA, Binks
   - Networking: Equinix, Versa Networks, Barracuda Networks, Tata Communications, Sify, STL (its careers page is a 404)
@@ -108,6 +106,8 @@ These stay `active` and are retried on every crawl. Most have no openings right 
 ## Back in after a fix
 
 - **A10 Networks, Ribbon Communications** (28 Nov 2026): their Workday job API answers 422, so the crawler now reads the site's sitemap and each job's public page instead. A10 has 36 jobs and Ribbon has 8.
+- **Kodo, Smallcase** (28 Nov 2026): new PyjamaHR reader. Kodo has 17 jobs (3 matches); Smallcase has none open.
+- **Federal Bank** (28 Nov 2026): new Zappyhire reader. 9 jobs open for applications.
 
 ## Removed as wrong or duplicate
 

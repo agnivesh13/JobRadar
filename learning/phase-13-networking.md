@@ -68,5 +68,28 @@ Cisco, Qualcomm, Nvidia, Cloudflare, Zscaler, Netskope, Fastly and Kong were alr
 
 ## What is still open
 
-1. Readers for PyjamaHR, Dover and Zappyhire (the Workday sitemap fallback is done). See [skipped-companies.md](skipped-companies.md), section 5.
+1. Done after the phase: the Workday sitemap fallback and the PyjamaHR and Zappyhire readers (see "Follow-ups" below). Dover cannot be read within robots.txt. See [skipped-companies.md](skipped-companies.md), section 5.
 2. About 40 companies on site crawls return no postings. Most build their job lists with scripts.
+
+## Follow-ups (28 Nov 2026)
+
+### PyjamaHR reader (Kodo, Smallcase)
+- **Found:** the careers page server-renders only the company; the jobs come from `api.pyjamahr.com/api/career/jobs/?company_uuid=...&page=N` (10 per page, a `next` link) and one detail call per job. Both were read from the page's own script; the API host has no robots.txt.
+- **Problem:** a job's public link only shows the job when it has the company name as well as the uuid, and the API calls carry only the uuid. **Fix:** list and detail URLs keep the name in their fragment (`#Kodo`). A fragment is never sent to the server, but it travels with the URL through the crawl frontier.
+- **Kodo's uuid** was not in its careers page's link (an iframe filled by script). It was in the page's data as `company_uuid=FC3BF22FD8`.
+- **Result:** Kodo has 17 jobs and 3 matches (AI Engineer, Software Engineer Intern, Azure DevOps Engineer). Smallcase has no jobs open today.
+
+### Zappyhire reader (Federal Bank)
+- **Found:** the careers app's build names its API host (`fed.portal.zappyhire.com`). Its "apply" page lists open jobs before any login with `POST /api/job_portal/dashboard/` and body `{}`; GET answers 405. One request carries every job with its description.
+- **Changes:** the fetcher now sends this one feed as a POST (`boards.ZappyhireRequest`). The careers host cannot be mapped to the API host without reading the app, so only hosts checked live are known.
+- **Location and closed jobs:** "As per recruitment notification" is read as India. Jobs whose registration is closed are skipped.
+- **Result:** 9 jobs. None match: the fresher programme's title has no role keyword.
+
+### Dover (MixRank, Codingal): not readable
+- **Found:** Dover's robots.txt disallows `/api/`. Its job pages are empty app shells with no JobPosting data, and even the title is just "Dover". Its sitemap lists job ids only.
+- **Decision:** the job text exists only behind `/api/`. A headless browser would call that same `/api/`, so rendering would not respect robots.txt either. Both companies are manual with that reason.
+
+### Telecom field roles excluded
+- **Seen:** all 30 matched Jio jobs were field roles ("JC Field Engineer_DET", "FTTx Engineer", "Tower Engineer", "Core Maintenance Utilities Engineer"), passing on the word "engineer". The saved locations include "india", so every town passes the location filter.
+- **Fix:** 8 exclude keywords: field engineer, fiber, fibre, fttx, tower, maintenance, diploma, project control. Matches went from 613 to 566.
+

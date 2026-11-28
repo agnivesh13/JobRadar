@@ -1,0 +1,49 @@
+{
+ "count": 17,
+ "next": "https://api.pyjamahr.com/api/career/jobs/?company_uuid=FC3BF22FD8&is_careers_page=true&page=2",
+ "previous": null,
+ "results": [
+  {
+   "id": 432818,
+   "slug": "ca-intern",
+   "title": "Chartered Accountant",
+   "max_experience": 3.0,
+   "min_experience": 1.0,
+   "country": "Mumbai Metropolitan Region",
+   "location": "Mumbai Metropolitan Region",
+   "other_locations": [],
+   "department_name": "Accounts",
+   "published_internally": false,
+   "workplace_type": "ON_SITE",
+   "product": null
+  },
+  {
+   "id": 432751,
+   "slug": "cs-management-trainee",
+   "title": "CS Management Intern",
+   "max_experience": 2.0,
+   "min_experience": 0.0,
+   "country": "India",
+   "location": "Mumbai, Maharashtra, India",
+   "other_locations": [],
+   "department_name": "Legal",
+   "published_internally": false,
+   "workplace_type": "ON_SITE",
+   "product": null
+  },
+  {
+   "id": 429015,
+   "slug": "founder-s-office",
+   "title": "Founder's Office",
+   "max_experience": 5.0,
+   "min_experience": 2.0,
+   "country": "India",
+   "location": "Mumbai, Maharashtra, India",
+   "other_locations": [],
+   "department_name": null,
+   "published_internally": false,
+   "workplace_type": "ON_SITE",
+   "product": null
+  }
+ ]
+}

@@ -65,6 +65,14 @@ func FeedURL(boardType, token string) (string, error) {
 		return phenomListURL(host, locale, 0), nil
 	case model.BoardSitemap:
 		return sitemapFeedURL(strings.ToLower(token))
+	case model.BoardPyjamaHR:
+		name, uuid, err := pyjamahrParts(token)
+		if err != nil {
+			return "", err
+		}
+		return pyjamahrListURL(name, uuid, 1), nil
+	case model.BoardZappyhire:
+		return zappyhireFeedURL(strings.ToLower(token))
 	}
 	return "", fmt.Errorf("no feed for board type %q", boardType)
 }
@@ -87,7 +95,7 @@ func Parse(boardType string, body []byte) ([]model.RawJob, error) {
 // Feed reports whether a board is read as one JSON feed per company.
 func Feed(boardType string) bool {
 	switch boardType {
-	case model.BoardGreenhouse, model.BoardLever, model.BoardAshby, model.BoardKeka, model.BoardAtlassian:
+	case model.BoardGreenhouse, model.BoardLever, model.BoardAshby, model.BoardKeka, model.BoardAtlassian, model.BoardZappyhire:
 		return true
 	}
 	return false
@@ -99,8 +107,11 @@ func Known(boardType string) bool { return Feed(boardType) || Paged(boardType) }
 // ParseFeed is Parse for boards whose job links are built from the feed's
 // own address.
 func ParseFeed(boardType, feedURL string, body []byte) ([]model.RawJob, error) {
-	if boardType == model.BoardKeka {
+	switch boardType {
+	case model.BoardKeka:
 		return parseKeka(body, feedURL)
+	case model.BoardZappyhire:
+		return parseZappyhire(body, feedURL)
 	}
 	return Parse(boardType, body)
 }
@@ -146,6 +157,8 @@ var detectors = []struct {
 	{board: model.BoardAtlassian, re: atlassianRe, token: lowerToken},
 	{board: model.BoardOracle, re: oracleRe, token: oracleToken},
 	{board: model.BoardPhenom, re: phenomRe, token: phenomToken},
+	{board: model.BoardPyjamaHR, re: pyjamahrRe, token: pyjamahrToken},
+	{board: model.BoardZappyhire, re: zappyhireRe, token: lowerToken},
 	{board: model.BoardSitemap, re: sitemapRe, token: lowerToken},
 }
 
