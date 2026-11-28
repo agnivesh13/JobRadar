@@ -93,3 +93,12 @@ Cisco, Qualcomm, Nvidia, Cloudflare, Zscaler, Netskope, Fastly and Kong were alr
 - **Seen:** all 30 matched Jio jobs were field roles ("JC Field Engineer_DET", "FTTx Engineer", "Tower Engineer", "Core Maintenance Utilities Engineer"), passing on the word "engineer". The saved locations include "india", so every town passes the location filter.
 - **Fix:** 8 exclude keywords: field engineer, fiber, fibre, fttx, tower, maintenance, diploma, project control. Matches went from 613 to 566.
 
+
+### Honeywell added (Oracle Recruiting Cloud behind a custom domain)
+- **Found:** careers.honeywell.com serves only the Oracle "Candidate Experience" pages; its `/hcmRestApi/` answers "Page not found". The page names the real host and site (`apibaseurl="https://ibqbjb.fa.ocs.oraclecloud.com"`, `sitenumber="CX_1"`). That host has no robots.txt and answers the existing Oracle reader unchanged: 1,358 postings, 290 in India.
+- **Mistake on the way:** the company was first added with board type `oracle`; the real name is `oraclehcm`, so the API silently made it a `custom` site crawl that found 11 postings (mostly German internships with no location). Fixed with a PATCH and a recrawl; the 11 stray rows were closed.
+- **Result:** 183 distinct jobs (the same requisition is often listed once per city and is merged).
+- **Matching:** "Intern Bachelors Software Eng" did not match: "Eng" is not "engineer". "software eng" was added to the include keywords (defaults and saved settings).
+
+### F5
+- Already crawled (Workday): 58 India jobs, all senior, sales or manager roles, so 0 matches.

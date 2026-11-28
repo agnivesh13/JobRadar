@@ -29,7 +29,7 @@ func Defaults() Settings {
 		SalaryFloorLPA: 10,
 		StipendFloor:   40_000,
 		IncludeKeywords: []string{
-			"software engineer", "software developer", "software development", "sde", "swe", "developer",
+			"software engineer", "software eng", "software developer", "software development", "sde", "swe", "developer",
 			"backend", "back end", "back-end", "full stack", "fullstack", "full-stack", "frontend", "front end",
 			"engineer", "engineering", "programmer", "member of technical staff", "mts",
 			"machine learning", "ml", "ai", "data scientist", "data engineer", "data analyst", "data science",
