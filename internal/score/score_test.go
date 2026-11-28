@@ -81,6 +81,10 @@ func TestEvaluateFilters(t *testing.T) {
 		{"location not stated passes", Input{Title: "Quant Researcher", Location: ""}, true},
 		{"quant intern", Input{Title: "Quantitative Trading Intern", Location: "Bangalore", Experience: Intern}, true},
 		{"sr is a whole word only", Input{Title: "SRE", Location: "Hyderabad", Experience: Junior}, true},
+		{"telecom field role", Input{Title: "JC Field Engineer_DET ( 87774663 )", Location: "Hyderabad"}, false},
+		{"fibre role", Input{Title: "FTTx Engineer ( 87777290 )", Location: "Hyderabad"}, false},
+		{"diploma trainee", Input{Title: "Network Diploma Engineer Trainee", Location: "Hyderabad"}, false},
+		{"network engineer still passes", Input{Title: "Network Engineer", Location: "Hyderabad", Experience: NewGrad}, true},
 	}
 	for _, c := range cases {
 		got := Evaluate(c.in, s, Signal{})

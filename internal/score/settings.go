@@ -43,6 +43,8 @@ func Defaults() Settings {
 			"customer success", "customer support", "legal", "counsel", "accountant", "hr", "designer",
 			"collections", "audit", "compliance", "copywriter", "design", "ux", "ui ux", "product management",
 			"product manager", "operations", "ops", "consultant", "support", "insurance", "grc", "it systems", "helpdesk",
+			// Telecom field and site roles (Jio's tower, fibre and maintenance postings).
+			"field engineer", "fiber", "fibre", "fttx", "tower", "maintenance", "diploma", "project control",
 		},
 		Experience: []string{"intern", "new_grad", "junior"},
 		Locations:  []string{"hyderabad", "bangalore", "remote india"},
