@@ -66,6 +66,13 @@ func (f *Fetcher) Handle(ctx context.Context, t model.FetchTask) (model.Fetched,
 		out.Blocked = fmt.Sprintf("site refused the crawler (http %d)", res.Status)
 		return out, nil
 	}
+	if res.Status == 202 && len(res.Body) == 0 {
+		// An empty 202 is a bot check (AWS WAF's "challenge", which a browser
+		// answers with JavaScript). We do not solve those: it counts as a
+		// refusal. Equinix's careers site, behind CloudFront, did this.
+		out.Blocked = "site refused the crawler (bot check: http 202 with an empty page)"
+		return out, nil
+	}
 	sum := sha256.Sum256(res.Body)
 	out.Hash = hex.EncodeToString(sum[:])
 	out.PageID, out.Unchanged, err = f.Store.SavePage(ctx, t.CompanyID, t.URL, t.Kind, out.Hash, res.Status, false, res.Body)
@@ -119,6 +126,7 @@ func (e *Extractor) Handle(ctx context.Context, f model.Fetched) (Extracted, err
 		return Extracted{Done: done}, nil
 	case f.Status != 200:
 		done.Failed = fmt.Sprintf("http %d", f.Status)
+		done.BoardGone = f.Status == 404 && t.Kind == model.KindBoardFeed
 		return Extracted{Done: done}, nil
 	case f.Unchanged:
 		done.Unchanged = true
@@ -216,7 +224,7 @@ func (s *Scorer) HandleDone(ctx context.Context, d model.CrawlDone) error {
 		s.Log.Warn("company dropped to zero jobs; nothing closed, check the parser", "company_id", d.CompanyID)
 	}
 	if closed > 0 {
-		s.Log.Info("postings closed", "company_id", d.CompanyID, "closed", closed)
+		s.Log.Info("postings closed", "company_id", d.CompanyID, "closed", closed, "board_gone", d.BoardGone)
 	}
 	return nil
 }

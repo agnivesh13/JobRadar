@@ -117,6 +117,9 @@ type CrawlDone struct {
 	JobCount  int    `json:"job_count"`
 	Unchanged bool   `json:"unchanged"` // feed identical to last time: every known job is still there
 	Failed    string `json:"failed"`    // non-empty when the crawl did not complete; nothing is closed
+	// BoardGone: the board's own feed answered 404 (Greenhouse, Ashby and the
+	// like say so for a board that no longer exists). See Store.FinishCrawl.
+	BoardGone bool `json:"board_gone,omitempty"`
 }
 
 // ScoreMsg is the one message type on the scorer's subject: a chunk of jobs

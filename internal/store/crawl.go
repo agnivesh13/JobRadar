@@ -31,7 +31,8 @@ func (l *Limiter) gap() float64 {
 	return l.Interval.Seconds()
 }
 
-func (l *Limiter) Wait(ctx context.Context, domain string) error {
+func (l *Limiter) Wait(ctx context.Context, domain string, minGap time.Duration) error {
+	gap := max(l.gap(), minGap.Seconds())
 	var wait float64 // seconds until our reserved slot
 	err := l.Store.Pool.QueryRow(ctx, `
 		INSERT INTO domain_slots (domain, next_free_at)
@@ -39,7 +40,7 @@ func (l *Limiter) Wait(ctx context.Context, domain string) error {
 		ON CONFLICT (domain) DO UPDATE
 		   SET next_free_at = GREATEST(domain_slots.next_free_at, now()) + make_interval(secs => $2)
 		RETURNING EXTRACT(EPOCH FROM next_free_at - make_interval(secs => $2) - now())::float8`,
-		domain, l.gap()).Scan(&wait)
+		domain, gap).Scan(&wait)
 	if err != nil {
 		return err
 	}
@@ -310,7 +311,12 @@ func (s *Store) FinishCrawl(ctx context.Context, d model.CrawlDone) (closed int6
 		if err != nil {
 			return 0, false, err
 		}
-		return 0, false, tx.Commit(ctx)
+		if d.BoardGone {
+			if closed, err = retireGoneBoard(ctx, tx, d.CompanyID); err != nil {
+				return 0, false, err
+			}
+		}
+		return closed, false, tx.Commit(ctx)
 	}
 
 	count := d.JobCount
@@ -383,4 +389,32 @@ func (s *Store) TouchJobs(ctx context.Context, companyID int64, crawlID string, 
 		}
 	}
 	return known, rows.Err()
+}
+
+// boardGoneAfter is how long a board must have yielded nothing (every open
+// job unseen) before a 404 from its feed is taken as final. One 404 alone
+// could be a passing fault on the board's side.
+const boardGoneAfter = "3 days"
+
+// retireGoneBoard handles a board whose feed answered 404. Once no open job
+// of the company has been seen for boardGoneAfter, the company is set to
+// manual with the reason, and its open jobs are closed: they are no longer
+// listed anywhere we can read, and the public site must not keep showing
+// them. Klaviyo, Thoughtworks and Cedar left their boards in November 2026
+// and kept 132 open jobs for two weeks before this existed.
+func retireGoneBoard(ctx context.Context, tx pgx.Tx, companyID int64) (closed int64, err error) {
+	tag, err := tx.Exec(ctx, `
+		UPDATE companies SET status = 'manual',
+		       status_reason = 'job board not found (http 404) for ' || $2 || '; the company may have moved to another board'
+		 WHERE id = $1 AND status = 'active'
+		   AND NOT EXISTS (SELECT 1 FROM jobs WHERE company_id = $1 AND closed_at IS NULL
+		                     AND last_seen_at > now() - $2::interval)`, companyID, boardGoneAfter)
+	if err != nil || tag.RowsAffected() == 0 {
+		return 0, err
+	}
+	tag, err = tx.Exec(ctx, `UPDATE jobs SET closed_at = now() WHERE company_id = $1 AND closed_at IS NULL`, companyID)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

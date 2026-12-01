@@ -176,7 +176,10 @@ func (q *Queue) HasWorkers(ctx context.Context, consumer string) bool {
 		return false
 	}
 	info, err := c.Info(ctx)
-	return err == nil && info.NumWaiting > 0
+	// A worker waiting for work has a pull request open; a busy one (a render
+	// takes 10 to 30 seconds) has none, but holds an unacknowledged message.
+	// Checking only the first reported a busy renderer as not running.
+	return err == nil && (info.NumWaiting > 0 || info.NumAckPending > 0)
 }
 
 // RetryAfter lets a handler ask for redelivery after a specific delay.

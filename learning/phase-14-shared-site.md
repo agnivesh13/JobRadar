@@ -50,3 +50,19 @@ Goal: share JobRadar with the placement department so other students can use it,
   - an unmatched job id gives 404
   - the admin app (8080) still returns fit scores and settings
 - In Chrome: the list, saving a job, My list and the detail panel all work.
+
+## Follow-up: error sweep (1 Dec 2026)
+
+Errors from the logs and `crawl_events`, and what was done:
+
+1. **"renderer is not running" while it was running (GIVA, 12 companies).** `Queue.HasWorkers` counted only workers waiting for work. A busy renderer (10 to 30 seconds a page) has none, so pages arriving meanwhile were not rendered. It now also counts unacknowledged messages (`NumAckPending`).
+2. **Shopify sandbox links (GIVA).** `/web-pixels@.../sandbox/...` frames copy the page path, so a careers page seemed to link to more careers pages, each a 25-second render. `/web-pixels@` and `/wpm@` paths are no longer followed.
+3. **One robots.txt failure dropped a whole site (Aditya Birla Capital, 36 pages).** A failed robots.txt was cached for 10 minutes, but the retry came after 1, so all 5 attempts hit the cached failure. The cache is now 2 minutes, and the retry waits until it expires.
+4. **robots.txt Crawl-delay ignored (Equinix: Crawl-delay 5, sent 60 a minute).** The delay is now read from robots.txt (capped at 60 s) and passed into the shared limiter's slot reservation. Pushing the next slot back after each request did not work, because queued workers had already reserved one-second slots. Measured after the fix: 12 a minute.
+5. **Empty HTTP 202 (Equinix, behind CloudFront).** This is an AWS WAF bot check, and it is now treated as "site refused the crawler", like a 403 (manual if it is the careers page itself). We do not solve challenges.
+6. **Boards that no longer exist (Klaviyo, Thoughtworks, Cedar: feed 404 for 1 to 2 weeks, 132 jobs still open).** When a board's feed answers 404 and no open job has been seen for 3 days, the company becomes manual with the reason, and its jobs are closed (`store.retireGoneBoard`). A single 404 changes nothing. All three were retired.
+7. **Application forms followed (Wise `/Workflow?vacancyId=`, JSON).** Paths with an `apply` or `workflow` segment are no longer followed.
+
+Left as they are: individual Workday 403s and Standard Chartered/MSCI pages without job data inside otherwise healthy crawls; Microsoft/Qualcomm 429s (backed off as designed).
+
+Open: Search Atlas's careers URL had been replaced by a Teamtailor recruiter dashboard link (its real site is careers.searchatlas.com). ICICI Bank and CoinSwitch returned 0 jobs on their last crawl (nothing was closed: the drop guard held). All three need a check.

@@ -17,8 +17,10 @@ import (
 
 // Limiter spaces out requests to one domain across every worker.
 type Limiter interface {
-	// Wait blocks until this caller may send one request to domain.
-	Wait(ctx context.Context, domain string) error
+	// Wait blocks until this caller may send one request to domain. Requests
+	// to one domain are spaced by the limiter's interval, or by minGap when
+	// that is longer (the domain's robots.txt Crawl-delay).
+	Wait(ctx context.Context, domain string, minGap time.Duration) error
 	// Penalize pushes the domain's next free slot at least d into the future.
 	Penalize(ctx context.Context, domain string, d time.Duration) error
 }
@@ -168,7 +170,7 @@ func (c *Client) Allow(ctx context.Context, rawURL string) error {
 	if !allowed {
 		return ErrRobots
 	}
-	return c.Limiter.Wait(ctx, strings.ToLower(u.Hostname()))
+	return c.Limiter.Wait(ctx, strings.ToLower(u.Hostname()), c.robots.crawlDelay(u))
 }
 
 // get is one rate-limited GET with no robots check (used for robots.txt itself).
@@ -179,7 +181,11 @@ func (c *Client) get(ctx context.Context, u *url.URL) (*Result, error) {
 // do is one rate-limited request with no robots check.
 func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []byte, accept string) (*Result, error) {
 	domain := strings.ToLower(u.Hostname())
-	if err := c.Limiter.Wait(ctx, domain); err != nil {
+	// The slot is reserved with the domain's robots.txt Crawl-delay as its
+	// gap. Reserving one-second slots and pushing the next one back after
+	// each request did not work: queued workers had already reserved slots
+	// a second apart, and Equinix (Crawl-delay: 5) still got 60 a minute.
+	if err := c.Limiter.Wait(ctx, domain, c.robots.crawlDelay(u)); err != nil {
 		return nil, err
 	}
 	var reqBody io.Reader

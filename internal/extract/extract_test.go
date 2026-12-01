@@ -63,6 +63,16 @@ func TestFollow(t *testing.T) {
 			t.Errorf("should not follow %s (blog, home and off-site links are skipped)", u)
 		}
 	}
+	shop := Page{Links: []Link{
+		{URL: "https://www.giva.co/web-pixels@15451528w2c618d7fpfa16f52dm59493539/custom/web-pixel-17694882@48/sandbox/legacy/pages/careers", Text: "careers"},
+		{URL: "https://www.giva.co/wpm@0123abcd/custom/web-pixel-1@1/sandbox/pages/careers"},
+		{URL: "https://www.giva.co/pages/careers-openings", Text: "Careers"},
+		{URL: "https://www.giva.co/Workflow?vacancyId=4556&workflowId=e845dd41", Text: "Apply"},
+		{URL: "https://www.giva.co/careers/backend-engineer-1001/apply", Text: "Apply now"},
+	}}
+	if got := Follow(shop, "https://www.giva.co/pages/careers", 1); len(got) != 1 || got[0] != "https://www.giva.co/pages/careers-openings" {
+		t.Errorf("Shopify sandbox frames must not be followed: %v", got)
+	}
 	if Follow(p, "https://www.acme.com/careers", MaxDepth) != nil {
 		t.Error("nothing is followed at the depth limit")
 	}

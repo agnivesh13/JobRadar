@@ -15,9 +15,15 @@ const (
 )
 
 var (
-	// Paths that never hold jobs.
-	skipPath = regexp.MustCompile(`(?i)/(blog|blogs|news|press|media|docs|documentation|help|support|legal|privacy|terms|cookie|cookies|pricing|login|signin|signup|register|cart|checkout|events|webinars?|podcasts?|case-stud|customers|resources|changelog|community|forum|tag|category|author|wp-content|wp-json|cdn-cgi|static|assets)(/|$)`)
-	skipExt  = regexp.MustCompile(`(?i)\.(pdf|png|jpe?g|gif|svg|webp|ico|css|js|mjs|json|xml|zip|gz|mp4|mp3|woff2?|ttf|docx?|xlsx?|pptx?)$`)
+	// Paths that never hold jobs. "apply" and "workflow" are application
+	// forms behind a posting's Apply button (Wise: /Workflow?vacancyId=...
+	// answers JSON), never the posting itself.
+	skipPath = regexp.MustCompile(`(?i)/(blog|blogs|news|press|media|docs|documentation|help|support|legal|privacy|terms|cookie|cookies|pricing|login|signin|signup|register|cart|checkout|events|webinars?|podcasts?|case-stud|customers|resources|changelog|community|forum|tag|category|author|wp-content|wp-json|cdn-cgi|static|assets|apply|workflow)(/|$)`)
+	// Shopify's analytics sandbox frames (/web-pixels@.../sandbox/...,
+	// /wpm@...): they copy the page's own path, so a careers page seems to
+	// link to more careers pages, each a 25-second render with no jobs (GIVA).
+	sandboxPath = regexp.MustCompile(`(?i)^/(web-pixels|wpm)@`)
+	skipExt     = regexp.MustCompile(`(?i)\.(pdf|png|jpe?g|gif|svg|webp|ico|css|js|mjs|json|xml|zip|gz|mp4|mp3|woff2?|ttf|docx?|xlsx?|pptx?)$`)
 	// Signs that a link leads towards jobs.
 	jobPath = regexp.MustCompile(`(?i)(career|job|opening|position|vacanc|join|hiring|work-with|work-at|workwith|opportunit|recruit|life-at|internship|roles?(/|$))`)
 	jobText = regexp.MustCompile(`(?i)\b(careers?|jobs?|openings?|open positions?|open roles?|vacanc\w+|join (us|our team|the team)|we.?re hiring|work with us|view (all )?(jobs|roles|openings|positions)|see (all )?(jobs|roles|openings|positions)|apply)\b`)
@@ -54,7 +60,7 @@ func Follow(p Page, pageURL string, depth int) []string {
 		if err != nil || !SameSite(l.URL, pageURL) || l.URL == pageURL {
 			continue
 		}
-		if skipPath.MatchString(u.Path) || skipExt.MatchString(u.Path) {
+		if skipPath.MatchString(u.Path) || skipExt.MatchString(u.Path) || sandboxPath.MatchString(u.Path) {
 			continue
 		}
 		if jobPath.MatchString(u.Path) || jobText.MatchString(l.Text) {

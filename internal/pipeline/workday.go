@@ -26,7 +26,7 @@ func (e *Extractor) workdayPage(ctx context.Context, f model.Fetched) (Extracted
 	var out Extracted
 	var links []store.SiteLink
 	isList := boards.IsListPage(t.BoardType, t.URL)
-	jobs, failure := 0, ""
+	jobs, failure, gone := 0, "", false
 
 	switch {
 	case f.Blocked != "":
@@ -47,6 +47,7 @@ func (e *Extractor) workdayPage(ctx context.Context, f model.Fetched) (Extracted
 			break
 		}
 		failure = fmt.Sprintf("http %d", f.Status)
+		gone = f.Status == 404 && isList && t.Depth == 0
 	default:
 		body, _, err := e.Store.PageBody(ctx, f.PageID)
 		if err != nil {
@@ -117,6 +118,7 @@ func (e *Extractor) workdayPage(ctx context.Context, f model.Fetched) (Extracted
 		done := &model.CrawlDone{CrawlID: t.CrawlID, CompanyID: t.CompanyID, Company: t.Company, SearchID: t.SearchID, JobCount: res.TotalJobs}
 		if failure != "" && res.TotalJobs == 0 {
 			done.Failed = t.BoardType + ": " + failure // nothing was read: close nothing
+			done.BoardGone = gone
 		}
 		out.Done = done
 	}

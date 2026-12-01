@@ -14,8 +14,11 @@ import (
 
 const (
 	robotsTTL      = 24 * time.Hour
-	robotsErrorTTL = 10 * time.Minute
+	robotsErrorTTL = 2 * time.Minute
 	robotsAgent    = "JobRadar"
+	// maxCrawlDelay bounds a robots.txt Crawl-delay: every worker waits on
+	// a domain's slot, so an hour-long delay would stall the whole fetcher.
+	maxCrawlDelay = time.Minute
 )
 
 type robotsEntry struct {
@@ -58,7 +61,12 @@ func (rc *robotsCache) Allowed(ctx context.Context, u *url.URL) (bool, error) {
 		rc.mu.Unlock()
 	}
 	if entry.denyAll {
-		return false, &RetryableError{Err: errors.New("robots.txt unavailable for " + u.Host), After: time.Minute}
+		// Retry only after the cached failure expires, so the retry checks
+		// robots.txt again. A fixed one-minute retry against a longer cache
+		// spent all five attempts on the cached failure and dead-lettered
+		// every page of the site after one bad response (Aditya Birla
+		// Capital, 1 Dec 2026: 36 pages).
+		return false, &RetryableError{Err: errors.New("robots.txt unavailable for " + u.Host), After: robotsRetryAfter(entry.expires)}
 	}
 	if entry.data == nil {
 		return true, nil
@@ -92,4 +100,26 @@ func (rc *robotsCache) load(ctx context.Context, base string) (robotsEntry, erro
 		return robotsEntry{expires: time.Now().Add(robotsTTL)}, nil
 	}
 	return robotsEntry{data: data, expires: time.Now().Add(robotsTTL)}, nil
+}
+
+// robotsRetryAfter is the wait before retrying a URL whose robots.txt failed:
+// just past the moment the cached failure expires.
+func robotsRetryAfter(expires time.Time) time.Duration {
+	return max(time.Until(expires), 0) + 5*time.Second
+}
+
+// crawlDelay is the Crawl-delay robots.txt asks of us for u's host, from the
+// cache (Allowed has loaded it). Zero when none is set.
+func (rc *robotsCache) crawlDelay(u *url.URL) time.Duration {
+	rc.mu.Lock()
+	entry := rc.hosts[u.Scheme+"://"+strings.ToLower(u.Host)]
+	rc.mu.Unlock()
+	if entry.data == nil {
+		return 0
+	}
+	g := entry.data.FindGroup(robotsAgent)
+	if g == nil {
+		return 0
+	}
+	return min(g.CrawlDelay, maxCrawlDelay)
 }
