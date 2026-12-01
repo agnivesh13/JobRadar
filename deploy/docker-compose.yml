@@ -84,6 +84,20 @@ services:
       <<: *worker-health
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
 
+  # The read-only site for other students: job postings only, no settings,
+  # resume, tracker or crawl controls. Needs Postgres only, opened read-only.
+  public:
+    <<: *app
+    command: ["public"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${PUBLIC_HOST_PORT:-8081}:8080"
+    healthcheck:
+      <<: *worker-health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+
   # Two schedulers run; a Postgres advisory lock makes exactly one the leader.
   scheduler:
     <<: *app

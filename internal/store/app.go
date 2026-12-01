@@ -158,6 +158,14 @@ func scanJobRow(row pgx.Row, withDescription bool) (JobRow, error) {
 	return j, row.Scan(dest...)
 }
 
+// RoleFamilies groups titles for the role filter. Each is a Postgres
+// regular expression over the title; \m and \M are word boundaries.
+var RoleFamilies = map[string]string{
+	"software": `\m(software|developer|sde|swe|programmer|backend|back[- ]end|frontend|front[- ]end|full[- ]?stack|web|mobile|android|ios|devops|sre|site reliability|cloud|platform|infrastructure|qa|test|automation|embedded|firmware|member of technical staff|mts)\M`,
+	"data":     `\m(data|machine learning|ml|ai|artificial intelligence|deep learning|nlp|computer vision|analyst|analytics|scientist|research|quant|quantitative)\M`,
+	"network":  `\m(network|networking|noc|soc|security|cyber|cybersecurity|infosec)\M`,
+}
+
 type JobFilter struct {
 	Tab        string // stated | unknown | below | all
 	Query      string // free text over title and company
@@ -167,6 +175,7 @@ type JobFilter struct {
 	Status     string // "" = everything except skipped; not_applied; or an application status
 	Unmatched  bool   // include postings that fail the role/experience/location filters
 	CompanyID  int64
+	Role       string // software | data | network: a title family (see RoleFamilies)
 	Sort       string // newest | fit | salary
 	Limit      int
 	Offset     int
@@ -204,6 +213,9 @@ func (s *Store) ListJobs(ctx context.Context, f JobFilter) (jobs []JobRow, total
 	}
 	if f.CompanyID > 0 {
 		add("j.company_id = ?", f.CompanyID)
+	}
+	if re, ok := RoleFamilies[f.Role]; ok {
+		add("j.title ~* ?", re)
 	}
 	switch f.Status {
 	case "":
@@ -244,6 +256,12 @@ func (s *Store) ListJobs(ctx context.Context, f JobFilter) (jobs []JobRow, total
 
 func (s *Store) GetJob(ctx context.Context, id int64) (JobRow, error) {
 	return scanJobRow(s.Pool.QueryRow(ctx, `SELECT `+jobRowCols+`, j.description`+jobRowFrom+` WHERE j.id = $1`, id), true)
+}
+
+// GetListedJob is GetJob for a posting on the matched list only; any other
+// id answers pgx.ErrNoRows. The public site serves nothing else.
+func (s *Store) GetListedJob(ctx context.Context, id int64) (JobRow, error) {
+	return scanJobRow(s.Pool.QueryRow(ctx, `SELECT `+jobRowCols+`, j.description`+jobRowFrom+` WHERE j.id = $1 AND j.matched`, id), true)
 }
 
 // ---- tracker ------------------------------------------------------------

@@ -1,0 +1,20 @@
+# Production additions for the server (Oracle Cloud VM). Used by scripts/deploy.sh:
+#   docker compose -f compose.yaml -f deploy/docker-compose.prod.yml up -d --build
+#
+# Nothing listens on a public port. Every service's port stays bound to
+# 127.0.0.1 (see docker-compose.yml); the only way in from the internet is
+# the Cloudflare Tunnel below, which connects outwards. Its public hostnames
+# are set in the Cloudflare dashboard (see deploy/DEPLOY.md):
+#   jobradar.agnivesh.dev        -> http://public:8080   (read-only site, no login)
+#   jobradar-admin.agnivesh.dev  -> http://api:8080      (full app, behind Cloudflare Access)
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env (Cloudflare Zero Trust > Networks > Tunnels)}
+    depends_on:
+      - api
+      - public

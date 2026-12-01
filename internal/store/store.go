@@ -21,10 +21,24 @@ type Store struct {
 }
 
 // Open connects with retries, because containers start before Postgres is ready.
-func Open(ctx context.Context, url string) (*Store, error) {
+func Open(ctx context.Context, url string) (*Store, error) { return open(ctx, url, false) }
+
+// OpenReadOnly opens a pool whose every transaction is read-only: Postgres
+// itself refuses any INSERT, UPDATE or DELETE sent through it. The public
+// site uses it, so a bug in its handlers cannot change data.
+func OpenReadOnly(ctx context.Context, url string) (*Store, error) { return open(ctx, url, true) }
+
+func open(ctx context.Context, url string, readOnly bool) (*Store, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	if readOnly {
+		cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	}
 	var lastErr error
 	for attempt := 0; attempt < 30; attempt++ {
-		pool, err := pgxpool.New(ctx, url)
+		pool, err := pgxpool.NewWithConfig(ctx, cfg)
 		if err == nil {
 			if err = pool.Ping(ctx); err == nil {
 				return &Store{Pool: pool}, nil

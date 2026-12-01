@@ -49,6 +49,9 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.Deps.HealthHandler())
 
+	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"public": false})
+	})
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/jobs", s.listJobs)
 	mux.HandleFunc("GET /api/jobs/{id}", s.getJob)
@@ -133,7 +136,7 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request) {
 	f := store.JobFilter{
 		Tab: q.Get("tab"), Query: strings.TrimSpace(q.Get("q")), Location: strings.TrimSpace(q.Get("location")),
 		Experience: q.Get("experience"), Days: atoi("days"), Status: q.Get("status"), Unmatched: q.Get("unmatched") == "1",
-		CompanyID: int64(atoi("company_id")), Sort: q.Get("sort"), Limit: atoi("limit"), Offset: atoi("offset"),
+		CompanyID: int64(atoi("company_id")), Role: q.Get("role"), Sort: q.Get("sort"), Limit: atoi("limit"), Offset: atoi("offset"),
 	}
 	jobs, total, err := s.Deps.Store.ListJobs(r.Context(), f)
 	if err != nil {

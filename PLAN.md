@@ -218,6 +218,10 @@ Seven phases, each ending in something that runs; the tool is useful for your jo
 | 5. Whole-site crawling | Generic parser (structured data, sitemap, link-following), headless renderer, company resolver, deep search box | Typing a company not in the list returns its jobs within two minutes |
 | 6. Discovery and scoring | Funding RSS, Hacker News thread, search queries, auto-add companies, fit score, optional LLM and Telegram | Company list grows each session without manual additions |
 
+Phases 7 to 13 added boards and companies (see `learning/`).
+
+| 14. Shared site | A `public` service for other students: read-only job list (matched set, role/level/city/date filters, salary tabs), no settings, resume, fit score, tracker or crawl controls; students' marks kept in their own browser. Read-only Postgres pool. Production compose with Cloudflare Tunnel; the full app behind Cloudflare Access. Deploy, backup and restore scripts; CI that tests every push and deploys `main` over SSH. Guide in `deploy/DEPLOY.md` | The public site refuses every write (HTTP 405, and Postgres rejects writes on its pool); private endpoints answer 404; no personal field appears in its JSON; the admin app is unchanged |
+
 **Repo layout**
 
 ```

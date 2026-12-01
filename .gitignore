@@ -8,3 +8,8 @@ web/dist/
 *.log
 .vscode/
 .idea/
+*.dump
+*.dump.part
+jobradar_deploy
+jobradar_deploy.pub
+.claude/settings.json

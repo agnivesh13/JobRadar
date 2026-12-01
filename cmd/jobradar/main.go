@@ -23,6 +23,7 @@ const usage = `usage: jobradar <command>
 
 services:
   api         web interface, REST endpoints, live event stream
+  public      read-only job list for other students (no settings, no tracker)
   scheduler   decides what to crawl next
   fetcher     downloads pages and feeds
   extractor   turns raw pages into job records
@@ -65,6 +66,7 @@ type command func(ctx context.Context, cfg config.Config, args []string) error
 var commands = map[string]command{
 	"migrate": runMigrate,
 	"api":     runAPI,
+	"public":  runPublic,
 }
 
 func runMigrate(ctx context.Context, cfg config.Config, _ []string) error {
@@ -91,6 +93,19 @@ func runAPI(ctx context.Context, cfg config.Config, _ []string) error {
 	}
 	srv.StartCompanies()
 	return app.Serve(ctx, cfg.HTTPAddr, srv.Handler(), d.Log)
+}
+
+// runPublic serves the read-only site. It needs only Postgres, opened with
+// every transaction read-only.
+func runPublic(ctx context.Context, cfg config.Config, _ []string) error {
+	st, err := store.OpenReadOnly(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	log := slog.Default().With("service", "public")
+	p := &api.Public{Store: st, WebDir: cfg.WebDir, Log: log}
+	return app.Serve(ctx, cfg.HTTPAddr, p.Handler(), log)
 }
 
 // service wraps a background role: connect, expose /healthz, run until the

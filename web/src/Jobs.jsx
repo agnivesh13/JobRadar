@@ -15,7 +15,7 @@ const companyFromHash = () => new URLSearchParams(window.location.hash.split('?'
 export default function Jobs({ onChanged }) {
   const [companyId, setCompanyId] = useState(companyFromHash)
   const [tab, setTab] = useState(companyFromHash() ? 'all' : 'stated')
-  const [filters, setFilters] = useState({ q: '', location: '', experience: '', days: '', status: '', sort: '', unmatched: false })
+  const [filters, setFilters] = useState({ q: '', location: '', experience: '', role: '', days: '', status: '', sort: '', unmatched: false })
   const [page, setPage] = useState(0)
   const [data, setData] = useState({ jobs: [], total: 0 })
   const [counts, setCounts] = useState(null)
@@ -66,9 +66,15 @@ export default function Jobs({ onChanged }) {
         {counts?.rescoring && <Badge className="bg-amber-50 text-amber-800 ring-amber-200">Re-scoring jobs…</Badge>}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-8">
         <input className={`${inputClass} col-span-2`} placeholder="Search title or company" value={filters.q} onChange={set('q')} />
         <input className={inputClass} placeholder="Location" value={filters.location} onChange={set('location')} />
+        <select className={inputClass} value={filters.role} onChange={set('role')}>
+          <option value="">Any role</option>
+          <option value="software">Software / web / cloud</option>
+          <option value="data">Data / AI / ML</option>
+          <option value="network">Networking / security</option>
+        </select>
         <select className={inputClass} value={filters.experience} onChange={set('experience')}>
           <option value="">Any level</option>
           <option value="intern">Intern</option>
