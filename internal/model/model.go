@@ -82,6 +82,9 @@ type FetchTask struct {
 	SearchID  string `json:"search_id"` // set for deep-search crawls
 	Render    bool   `json:"render"`    // fetch through headless Chrome
 	Force     bool   `json:"force"`     // extract again even if the content hash is unchanged
+	// Deferrals counts how often the task went back to the queue because its
+	// domain's rate-limit lane was booked up (not a failure; see RunFetcher).
+	Deferrals int `json:"deferrals,omitempty"`
 }
 
 // Fetched says a page was downloaded and stored.

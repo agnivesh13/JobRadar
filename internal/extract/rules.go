@@ -141,6 +141,8 @@ func LooksEmpty(p Page, body []byte) bool {
 // that site, through the renderer where it is a JavaScript app.
 var hostedRe = regexp.MustCompile(`(?i)https?://[a-z0-9.-]*\b(?:keka\.com|kula\.ai|dover\.com|myworkdayjobs\.com|recruitee\.com|zohorecruit\.(?:com|in)|darwinbox\.(?:in|com)|freshteam\.com|workable\.com|smartrecruiters\.com|teamtailor\.com|bamboohr\.com|breezy\.hr|personio\.(?:com|de)|pinpointhq\.com|turbohire\.co)/[^\s"'<>\\)]*`)
 
+var staffPath = regexp.MustCompile(`(?i)/(dashboard|login|log-in|signin|sign-in|sign_in|admin|users?/sign)(/|\?|$)`)
+
 // HostedCareers returns the first link in a page's source that leads to the
 // company's careers site on a hosted hiring product, or "".
 func HostedCareers(body []byte) string {
@@ -149,6 +151,13 @@ func HostedCareers(body []byte) string {
 		low := strings.ToLower(u)
 		// Skip the product's own marketing site, assets and API hosts.
 		if strings.Contains(low, "//www.") || strings.Contains(low, "//cdn.") || strings.Contains(low, "//api.") || skipExt.MatchString(strings.SplitN(low, "?", 2)[0]) {
+			continue
+		}
+		// Nor the product's staff app: a recruiter dashboard or login page
+		// is behind a login and lists nothing. Search Atlas's Teamtailor
+		// careers page links to app.teamtailor.com/companies/.../dashboard,
+		// which replaced its careers URL and emptied its crawls.
+		if strings.Contains(low, "//app.") || staffPath.MatchString(low) {
 			continue
 		}
 		return u

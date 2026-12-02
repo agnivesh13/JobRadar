@@ -66,3 +66,20 @@ Errors from the logs and `crawl_events`, and what was done:
 Left as they are: individual Workday 403s and Standard Chartered/MSCI pages without job data inside otherwise healthy crawls; Microsoft/Qualcomm 429s (backed off as designed).
 
 Open: Search Atlas's careers URL had been replaced by a Teamtailor recruiter dashboard link (its real site is careers.searchatlas.com). ICICI Bank and CoinSwitch returned 0 jobs on their last crawl (nothing was closed: the drop guard held). All three need a check.
+
+## Follow-up: second error sweep (2 to 3 Dec 2026)
+
+1. **Workday 429 storm (270 pages dead-lettered).** Every Workday company has its own host, so ~95 tenants each got a one-request-a-second lane: dozens of requests a second to the same servers.
+   - Lanes are now keyed per platform cluster (`crawl.LimitKey`: `barclays.wd3.myworkdayjobs.com` -> `wd3.myworkdayjobs.com`).
+   - Even so, Workday's Cloudflare kept answering the crawler with `429` and `cf-mitigated: challenge`. That is a bot challenge aimed at the client (another client from the same machine got 200), and it began after the 2 Dec bursts.
+   - We do not try to pass challenges or disguise the client. A challenge now rests its lane for 30 minutes (`challengeBackoff`) instead of the 30-second Retry-After default, which had kept sending ~30 requests a minute.
+   - The cause of a robots.txt failure is now part of its error ("bot challenge (http 429)").
+2. **One slow lane stalled every worker.** A worker waiting for a slot holds a message. With Equinix's Crawl-delay of 5 and ~200 of its pages queued, all 12 workers slept in that lane and the crawler ran at 12 requests a minute.
+   - The fetcher's limiter now refuses to book a slot more than 15 s ahead (`store.Limiter.MaxAhead`, a single conditional SQL statement). The worker then puts a copy of the task at the back of the queue and acks the original (`crawl.BusyError`, `FetchTask.Deferrals`).
+   - This is not a retry, so it never moves a task towards the dead letter. A lane resting after a challenge, and a cached robots.txt challenge, defer the same way.
+3. **Bot check on job pages only (Equinix).** Its careers page loaded but 170 of 178 job pages returned the empty-202 check. A bot check or firewall page at any depth now marks the company manual (`pipeline.IsBotCheck`); a plain 403 on one sub-page still does not.
+4. **Firewall page with status 200 (ICICI Bank).** "This page can't be displayed. Contact support ... incident ID" came back for robots.txt and job pages. Small pages with that wording are now refusals (`pipeline.IsBlockPage`, with a fixture). ICICI was set to manual by hand, because its home page itself loads, and its 6 stale jobs were closed.
+5. **Careers URL replaced by a recruiter dashboard (Search Atlas).** The "careers hosted elsewhere" detector took `app.teamtailor.com/companies/.../dashboard`, a staff login link on the careers page. App hosts and dashboard/login/admin paths are now skipped. Restored: 13 jobs.
+6. **Same posting stored twice (108 rows, 65 companies).** A posting whose title or location changed (Samsara's "Data Engineer" became "Senior Data Engineer") got a new fingerprint and a second row, while the old title stayed listed.
+   - `UpsertJob` now first moves the existing row with the same company and URL to the new fingerprint.
+   - The 108 stale copies were closed; none was in the tracker.

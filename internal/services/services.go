@@ -63,6 +63,9 @@ func emitter(ctx context.Context, d *app.Deps, busy *atomic.Int64) *events.Emitt
 	return ev
 }
 
+// fetchMaxAhead is the longest a fetch worker waits for a domain's slot.
+const fetchMaxAhead = 15 * time.Second
+
 func fetchSubject(priority string) string {
 	if priority == "high" {
 		return queue.SubjFetchHigh
@@ -193,7 +196,11 @@ func RunFetcher(ctx context.Context, d *app.Deps, concurrency int) error {
 	}
 	var busy atomic.Int64
 	ev := emitter(ctx, d, &busy)
-	client := crawl.NewClient(d.Cfg.UserAgent(), &store.Limiter{Store: d.Store, Interval: d.Cfg.DomainInterval, Dynamic: d.Control().Interval}, d.Cfg.FetchTimeout, d.Cfg.MaxBodyBytes)
+	// A worker waits at most fetchMaxAhead for a domain's slot. Beyond that it
+	// hands the task back and takes other work: otherwise one slow domain
+	// (Equinix, Crawl-delay 5, 200 pages queued) holds every worker asleep
+	// and the whole crawler runs at that domain's speed.
+	client := crawl.NewClient(d.Cfg.UserAgent(), &store.Limiter{Store: d.Store, Interval: d.Cfg.DomainInterval, Dynamic: d.Control().Interval, MaxAhead: fetchMaxAhead}, d.Cfg.FetchTimeout, d.Cfg.MaxBodyBytes)
 	fetcher := &pipeline.Fetcher{Store: d.Store, Client: client, Log: d.Log}
 
 	return d.Queue.Consume(ctx, queue.ConsumeOptions{
@@ -224,6 +231,19 @@ func RunFetcher(ctx context.Context, d *app.Deps, concurrency int) error {
 		defer busy.Add(-1)
 		start := time.Now()
 		fetched, err := fetcher.Handle(ctx, t)
+		var laneBusy *crawl.BusyError
+		if errors.As(err, &laneBusy) {
+			// Not a failure, so not a retry (retries count towards the dead
+			// letter): put a copy at the back of the queue and ack this one.
+			// The pause keeps a queue holding only this domain from spinning.
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(min(laneBusy.For, 2*time.Second)):
+			}
+			t.Deferrals++
+			return d.Queue.Publish(ctx, fetchSubject(t.Priority), fmt.Sprintf("t:%s:%s:d%d", t.CrawlID, short(t.URL), t.Deferrals), t)
+		}
 		fe := events.Event{Stage: events.StageFetch, Outcome: "ok", CompanyID: t.CompanyID, Company: t.Company, URL: t.URL, SearchID: t.SearchID, DurationMS: int(time.Since(start).Milliseconds())}
 		switch {
 		case err != nil:

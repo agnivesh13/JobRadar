@@ -113,6 +113,11 @@ func TestHostedCareers(t *testing.T) {
 	if got := HostedCareers(body); got != "https://acme.keka.com/careers/" {
 		t.Errorf("got %q", got)
 	}
+	staff := []byte(`<a href="https://app.teamtailor.com/companies/zdkSPX8mNhE@na/dashboard">Employee login</a>
+		<a href="https://acme.teamtailor.com/users/sign_in">Sign in</a> <a href="https://acme.recruitee.com/login">x</a>`)
+	if got := HostedCareers(staff); got != "" {
+		t.Errorf("a recruiter dashboard or login page is not a careers site: %q", got)
+	}
 	if got := HostedCareers([]byte(`<a href="https://acme.com/careers">Careers</a>`)); got != "" {
 		t.Errorf("no hosted site expected, got %q", got)
 	}

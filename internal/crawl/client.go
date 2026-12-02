@@ -34,6 +34,27 @@ var (
 	ErrTooLarge = errors.New("body larger than the size cap")
 )
 
+// BusyError means the domain's rate-limit lane is booked further ahead than
+// this worker should wait: hand the task back and do other work meanwhile.
+// It is not a failure.
+type BusyError struct {
+	Domain string
+	For    time.Duration
+}
+
+func (e *BusyError) Error() string {
+	return fmt.Sprintf("%s rate limit busy for %s", e.Domain, e.For.Round(time.Second))
+}
+
+// asBusy recognises a limiter's "slot too far ahead" error (store.SlotBusyError).
+func asBusy(err error, domain string) error {
+	var b interface{ BusyFor() time.Duration }
+	if errors.As(err, &b) {
+		return &BusyError{Domain: domain, For: b.BusyFor()}
+	}
+	return err
+}
+
 // RetryableError means "try again later": 429, 5xx or a network failure.
 type RetryableError struct {
 	Status int
@@ -51,6 +72,29 @@ func (e *RetryableError) Unwrap() error { return e.Err }
 
 // banned are sites whose terms forbid crawling. Matching is by domain suffix.
 var banned = []string{"linkedin.com", "naukri.com", "indeed.com", "glassdoor.com", "glassdoor.co.in", "wellfound.com", "angel.co"}
+
+// sharedHosts are platforms that serve many companies, each on its own
+// subdomain, from the same servers and with one rate limit for all of them.
+// Requests to every company on one of these share a single limiter lane:
+// the platform part of the host. Workday answered 429 in bulk on 2 Dec 2026
+// when its ~95 tenants were each given their own one-request-a-second lane
+// (270 pages lost, robots.txt refused on dozens of tenants).
+var sharedHosts = []string{".myworkdayjobs.com", ".myworkdaysite.com"}
+
+// LimitKey is the rate-limit lane for a host: the host itself, or for a
+// shared platform the platform cluster ("barclays.wd3.myworkdayjobs.com"
+// -> "wd3.myworkdayjobs.com").
+func LimitKey(host string) string {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	for _, suffix := range sharedHosts {
+		if strings.HasSuffix(host, suffix) {
+			if _, cluster, ok := strings.Cut(host, "."); ok && strings.Count(cluster, ".") >= 2 {
+				return cluster
+			}
+		}
+	}
+	return host
+}
 
 // Banned reports whether host is one of the never-crawl sites.
 func Banned(host string) bool {
@@ -170,7 +214,7 @@ func (c *Client) Allow(ctx context.Context, rawURL string) error {
 	if !allowed {
 		return ErrRobots
 	}
-	return c.Limiter.Wait(ctx, strings.ToLower(u.Hostname()), c.robots.crawlDelay(u))
+	return asBusy(c.Limiter.Wait(ctx, LimitKey(u.Hostname()), c.robots.crawlDelay(u)), LimitKey(u.Hostname()))
 }
 
 // get is one rate-limited GET with no robots check (used for robots.txt itself).
@@ -180,13 +224,13 @@ func (c *Client) get(ctx context.Context, u *url.URL) (*Result, error) {
 
 // do is one rate-limited request with no robots check.
 func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []byte, accept string) (*Result, error) {
-	domain := strings.ToLower(u.Hostname())
+	domain := LimitKey(u.Hostname())
 	// The slot is reserved with the domain's robots.txt Crawl-delay as its
 	// gap. Reserving one-second slots and pushing the next one back after
 	// each request did not work: queued workers had already reserved slots
 	// a second apart, and Equinix (Crawl-delay: 5) still got 60 a minute.
 	if err := c.Limiter.Wait(ctx, domain, c.robots.crawlDelay(u)); err != nil {
-		return nil, err
+		return nil, asBusy(err, domain)
 	}
 	var reqBody io.Reader
 	if payload != nil {
@@ -214,6 +258,17 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []by
 	}
 	defer res.Body.Close()
 
+	if challenged(res) {
+		// A bot challenge (Cloudflare's cf-mitigated: challenge, sent with
+		// 429 or 403). We never try to pass one. Stay away from the whole
+		// lane for a long while instead of knocking every 30 seconds: Workday
+		// challenged the crawler on 2 Dec 2026 and the short back-off kept
+		// sending it about 30 requests a minute. Tasks for the lane meanwhile
+		// go back to the queue without counting as failures (BusyError).
+		c.Limiter.Penalize(context.WithoutCancel(ctx), domain, challengeBackoff)
+		io.Copy(io.Discard, io.LimitReader(res.Body, 1<<16))
+		return nil, &RetryableError{Status: res.StatusCode, After: challengeBackoff, Err: fmt.Errorf("bot challenge (http %d)", res.StatusCode)}
+	}
 	if res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500 {
 		after := retryAfter(res.Header.Get("Retry-After"))
 		// Slow the whole domain down for every worker, not just this one.
@@ -235,6 +290,15 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []by
 		FinalURL:    cleanURL(res.Request.URL),
 		ContentType: res.Header.Get("Content-Type"),
 	}, nil
+}
+
+// challengeBackoff is how long a lane rests after a bot challenge.
+const challengeBackoff = 30 * time.Minute
+
+// challenged reports a CDN bot challenge (Cloudflare marks it with the
+// cf-mitigated header).
+func challenged(res *http.Response) bool {
+	return strings.EqualFold(res.Header.Get("cf-mitigated"), "challenge")
 }
 
 func retryAfter(h string) time.Duration {

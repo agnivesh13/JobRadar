@@ -66,11 +66,15 @@ func (f *Fetcher) Handle(ctx context.Context, t model.FetchTask) (model.Fetched,
 		out.Blocked = fmt.Sprintf("site refused the crawler (http %d)", res.Status)
 		return out, nil
 	}
+	if res.Status == 200 && IsBlockPage(res.Body) {
+		out.Blocked = "site refused the crawler (" + botCheckFirewall + ")"
+		return out, nil
+	}
 	if res.Status == 202 && len(res.Body) == 0 {
 		// An empty 202 is a bot check (AWS WAF's "challenge", which a browser
 		// answers with JavaScript). We do not solve those: it counts as a
 		// refusal. Equinix's careers site, behind CloudFront, did this.
-		out.Blocked = "site refused the crawler (bot check: http 202 with an empty page)"
+		out.Blocked = "site refused the crawler (" + botCheck202 + ")"
 		return out, nil
 	}
 	sum := sha256.Sum256(res.Body)
@@ -266,4 +270,27 @@ func TaskFor(c model.Company, crawlID, priority, searchID string) (model.FetchTa
 		return t, nil
 	}
 	return t, fmt.Errorf("company %q has no crawlable source yet (board type %q)", c.Name, c.BoardType)
+}
+
+// blockPageRe matches the wording of web-application-firewall refusal pages
+// (F5 BIG-IP ASM and similar) that some sites serve with status 200. ICICI
+// Bank's careers site answers every crawler request this way.
+var blockPageRe = regexp.MustCompile(`(?i)(this page can.?t be displayed\. contact support|the requested url was rejected\. please consult with your administrator|your support id is:|the incident id is:)`)
+
+// IsBlockPage reports whether a 200 response is really a firewall refusal.
+// Only small pages qualify: a real page that happens to contain the words
+// is far larger than a block page.
+func IsBlockPage(body []byte) bool {
+	return len(body) < 4096 && blockPageRe.Match(body)
+}
+
+const (
+	botCheck202      = "bot check: http 202 with an empty page"
+	botCheckFirewall = "firewall block page"
+)
+
+// IsBotCheck reports whether a Blocked reason is a bot check or firewall page,
+// which a site applies to the crawler as a whole, rather than one refused page.
+func IsBotCheck(blocked string) bool {
+	return strings.Contains(blocked, botCheck202) || strings.Contains(blocked, botCheckFirewall)
 }

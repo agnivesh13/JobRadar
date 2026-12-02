@@ -3,10 +3,12 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"jobradar/internal/model"
 )
@@ -22,7 +24,24 @@ type Limiter struct {
 	Interval time.Duration
 	// Dynamic, when set, overrides Interval (the Live screen's speed control).
 	Dynamic func() time.Duration
+	// MaxAhead, when set, refuses to reserve a slot further ahead than this:
+	// Wait returns *SlotBusyError instead of sleeping, so the worker can do
+	// other work. Zero means always wait.
+	MaxAhead time.Duration
 }
+
+// SlotBusyError: the domain's next free slot is further ahead than MaxAhead.
+type SlotBusyError struct {
+	Domain string
+	Ahead  time.Duration
+}
+
+func (e *SlotBusyError) Error() string {
+	return fmt.Sprintf("%s is busy for %s", e.Domain, e.Ahead.Round(time.Second))
+}
+
+// BusyFor lets other packages recognise the error without importing store.
+func (e *SlotBusyError) BusyFor() time.Duration { return e.Ahead }
 
 func (l *Limiter) gap() float64 {
 	if l.Dynamic != nil {
@@ -34,13 +53,23 @@ func (l *Limiter) gap() float64 {
 func (l *Limiter) Wait(ctx context.Context, domain string, minGap time.Duration) error {
 	gap := max(l.gap(), minGap.Seconds())
 	var wait float64 // seconds until our reserved slot
+	// With MaxAhead set, the slot is reserved only if it is near enough; the
+	// check and the reservation are one statement, so workers cannot race.
 	err := l.Store.Pool.QueryRow(ctx, `
 		INSERT INTO domain_slots (domain, next_free_at)
 		VALUES ($1, now() + make_interval(secs => $2))
 		ON CONFLICT (domain) DO UPDATE
 		   SET next_free_at = GREATEST(domain_slots.next_free_at, now()) + make_interval(secs => $2)
+		 WHERE $3 <= 0 OR domain_slots.next_free_at <= now() + make_interval(secs => $3)
 		RETURNING EXTRACT(EPOCH FROM next_free_at - make_interval(secs => $2) - now())::float8`,
-		domain, gap).Scan(&wait)
+		domain, gap, l.MaxAhead.Seconds()).Scan(&wait)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var ahead float64
+		if err := l.Store.Pool.QueryRow(ctx, `SELECT EXTRACT(EPOCH FROM next_free_at - now())::float8 FROM domain_slots WHERE domain = $1`, domain).Scan(&ahead); err != nil {
+			return err
+		}
+		return &SlotBusyError{Domain: domain, Ahead: time.Duration(ahead * float64(time.Second))}
+	}
 	if err != nil {
 		return err
 	}
@@ -240,6 +269,19 @@ func (s *Store) UpsertJob(ctx context.Context, j Job) (id int64, inserted bool, 
 	for _, p := range []*string{&j.URL, &j.Title, &j.Location, &j.Department, &j.SalaryText, &j.Description, &j.FitReason} {
 		*p = strings.ReplaceAll(strings.ToValidUTF8(*p, ""), "\x00", "")
 	}
+	// The same posting (same company and URL) can come back with a changed
+	// title or location, hence a new fingerprint. Move the existing row to the
+	// new fingerprint first, so the upsert below updates it instead of adding
+	// a second copy. (Search Atlas showed three postings twice on 2 Dec 2026.)
+	// When a row with the new fingerprint already exists, it is left alone.
+	if _, err = s.Pool.Exec(ctx, `
+		UPDATE jobs SET fingerprint = $3, title = $4, location = $5
+		 WHERE id = (SELECT id FROM jobs WHERE company_id = $1 AND url = $2 AND fingerprint <> $3
+		              ORDER BY closed_at IS NOT NULL, last_seen_at DESC LIMIT 1)
+		   AND NOT EXISTS (SELECT 1 FROM jobs WHERE fingerprint = $3)`,
+		j.CompanyID, j.URL, j.Fingerprint, j.Title, j.Location); err != nil && !isUniqueViolation(err) {
+		return 0, false, err // a concurrent insert of the same fingerprint wins; the upsert then updates it
+	}
 	err = s.Pool.QueryRow(ctx, `
 		INSERT INTO jobs (company_id, url, title, location, remote, department, experience,
 			salary_min, salary_max, salary_state, salary_text, description, desc_hash, posted_at,
@@ -417,4 +459,10 @@ func retireGoneBoard(ctx context.Context, tx pgx.Tx, companyID int64) (closed in
 		return 0, err
 	}
 	return tag.RowsAffected(), nil
+}
+
+// isUniqueViolation reports a Postgres unique-constraint error (SQLSTATE 23505).
+func isUniqueViolation(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505"
 }

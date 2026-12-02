@@ -24,6 +24,7 @@ const (
 type robotsEntry struct {
 	data    *robotstxt.RobotsData // nil = no rules, everything allowed
 	denyAll bool                  // robots.txt unreachable (5xx / network): stay away for now
+	cause   string                // why it was unreachable, for the error message
 	expires time.Time
 }
 
@@ -60,13 +61,18 @@ func (rc *robotsCache) Allowed(ctx context.Context, u *url.URL) (bool, error) {
 		rc.hosts[key] = entry
 		rc.mu.Unlock()
 	}
+	if entry.denyAll && strings.HasPrefix(entry.cause, "bot challenge") {
+		// The site's lane is resting after a bot challenge (see challenged):
+		// not a failure of this task, so hand it back without using an attempt.
+		return false, &BusyError{Domain: LimitKey(u.Hostname()), For: max(time.Until(entry.expires), time.Second)}
+	}
 	if entry.denyAll {
 		// Retry only after the cached failure expires, so the retry checks
 		// robots.txt again. A fixed one-minute retry against a longer cache
 		// spent all five attempts on the cached failure and dead-lettered
 		// every page of the site after one bad response (Aditya Birla
 		// Capital, 1 Dec 2026: 36 pages).
-		return false, &RetryableError{Err: errors.New("robots.txt unavailable for " + u.Host), After: robotsRetryAfter(entry.expires)}
+		return false, &RetryableError{Err: fmt.Errorf("robots.txt unavailable for %s (%s)", u.Host, entry.cause), After: robotsRetryAfter(entry.expires)}
 	}
 	if entry.data == nil {
 		return true, nil
@@ -84,11 +90,23 @@ func (rc *robotsCache) Allowed(ctx context.Context, u *url.URL) (bool, error) {
 func (rc *robotsCache) load(ctx context.Context, base string) (robotsEntry, error) {
 	u, _ := url.Parse(base + "/robots.txt")
 	res, err := rc.client.get(ctx, u)
+	var busy *BusyError
+	if errors.As(err, &busy) {
+		return robotsEntry{}, err // our own rate limit, not the site: nothing learned
+	}
 	if err != nil {
 		var retry *RetryableError
 		if errors.As(err, &retry) {
 			// The site itself failed (5xx, timeout): remember that briefly.
-			return robotsEntry{denyAll: true, expires: time.Now().Add(robotsErrorTTL)}, nil
+			cause := "network error"
+			if retry.Err != nil && retry.Status != 0 {
+				cause = retry.Err.Error() // e.g. "bot challenge (http 429)"
+			} else if retry.Status != 0 {
+				cause = fmt.Sprintf("http %d", retry.Status)
+			} else if retry.Err != nil {
+				cause = retry.Err.Error()
+			}
+			return robotsEntry{denyAll: true, cause: cause, expires: time.Now().Add(robotsErrorTTL)}, nil
 		}
 		return robotsEntry{}, &RetryableError{Err: fmt.Errorf("robots.txt check: %w", err), After: 15 * time.Second}
 	}

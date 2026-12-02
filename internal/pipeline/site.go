@@ -38,8 +38,11 @@ func (e *Extractor) sitePage(ctx context.Context, f model.Fetched) (Extracted, e
 	switch {
 	case f.Blocked != "":
 		failure = f.Blocked
-		if t.Depth == 0 {
-			// The careers page itself is off limits: mark the company "manual".
+		if t.Depth == 0 || IsBotCheck(f.Blocked) {
+			// The careers page itself is off limits, or the site puts a bot
+			// check or firewall page in front of the crawler (that is site-wide
+			// even when a few pages slip through: Equinix refused 170 of 178):
+			// mark the company "manual".
 			if err := e.Store.MarkManual(ctx, t.CompanyID, f.Blocked); err != nil {
 				return out, err
 			}
