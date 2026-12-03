@@ -257,10 +257,16 @@ func RunFetcher(ctx context.Context, d *app.Deps, concurrency int) error {
 				// towards the dead letter). Put a copy at the back of the queue
 				// and ack this one; the pause stops a queue holding only this
 				// domain from spinning.
+				pause := min(laneBusy.For, 2*time.Second)
+				if laneBusy.Domain == crawl.NetworkLane {
+					// Our own network is down: every task would fail the same
+					// way, so hold the worker for the whole wait.
+					pause = laneBusy.For
+				}
 				select {
 				case <-ctx.Done():
 					return ctx.Err()
-				case <-time.After(min(laneBusy.For, 2*time.Second)):
+				case <-time.After(pause):
 				}
 				t.Deferrals++
 				return d.Queue.Publish(ctx, fetchSubject(t.Priority), fmt.Sprintf("t:%s:%s:d%d", t.CrawlID, short(t.URL), t.Deferrals), t)

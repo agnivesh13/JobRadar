@@ -254,6 +254,9 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []by
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if busy := localOutage(ctx, err); busy != err {
+			return nil, busy
+		}
 		return nil, &RetryableError{Err: err, After: 30 * time.Second}
 	}
 	defer res.Body.Close()

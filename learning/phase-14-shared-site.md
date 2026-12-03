@@ -93,3 +93,22 @@ Open: Search Atlas's careers URL had been replaced by a Teamtailor recruiter das
   - Fix: a rest longer than 2 minutes (`fetchMaxPark`) now gives the page up for this crawl ("not fetched: ..."), through the normal failure path. The crawl closes and the company is tried again later.
   - Known side effect: a crawl that loses only some of its pages this way gives the unread jobs a miss, and two misses close them. That was already true of any partial failure.
 - **"Waiting", not "error".** Pages given up on a resting lane ("not fetched: ... rate limit busy for 9m19s") sent no request, yet the Live screen showed them in red and counted them as errors. They now have the outcome "waiting": grey, and not counted (`failOutcome`). The scheduler's own back-off (15 minutes doubling, per failed company) spaces out retries of the Workday companies while the challenge lasts.
+
+## DNS outages no longer dead-letter pages (3 Dec 2026)
+
+This machine lost DNS twice on 3 Dec, for about ten minutes each time. Every
+page in flight failed with `dial tcp: lookup …`. Each failure counted as an
+attempt, so five retries over eight minutes used the attempts up and the pages
+went to the dead-letter queue. Scripbox and SpruceID lost theirs this way.
+
+How it works now: when a request fails with a DNS error, the client looks up a
+few well-known names through our own resolver (no site is contacted). The
+answer is cached for 15 s.
+
+- If nothing resolves, our network is down, not the site. The client returns
+  `BusyError{Domain: "network"}`. The fetcher holds the task for 30 s and puts
+  it back on the queue without counting an attempt.
+- If only the site's name fails, the error stays a normal retry, so a domain
+  that no longer exists still gives up after five attempts.
+
+Code: `internal/crawl/netcheck.go`, with tests in `netcheck_test.go`.
