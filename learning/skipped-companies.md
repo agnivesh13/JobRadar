@@ -116,3 +116,69 @@ These stay `active` and are retried on every crawl. Most have no openings right 
   - 44 Equinix recruitment-agency sites, and Marvell's "Scout" site.
   - AetherGrid, which discovery had added from a GitHub design note.
 - "Uber" on SmartRecruiters (Phase 10), which was someone's test account.
+
+## India GCCs (3 Dec 2026)
+
+Added and crawling:
+- **Oracle Recruiting:**
+  - Texas Instruments (`edbz.fa.us2/CX`, 112 in India)
+  - KPMG India (`ejgk.fa.em2/CX_3`, 518, and `CX_3001`, 17)
+  - DTCC (`ebxr.fa.us2/CX_1`, 86)
+- **Eightfold:** Infineon (`infineon.eightfold.ai`)
+- **Phenom:** Lowe's India (`talent.lowes.com/in/en`, 39) and ABB (`careers.abb/global/en`)
+- **Workday:** AstraZeneca, Philips, Workday, PwC (Acceleration Centers), National Australia Bank. These boards were checked live before the block below; their crawls wait for it to lift.
+
+Waiting for Workday's bot challenge to lift. Workday answers `429` with `cf-mitigated: challenge` to our address since 2 Dec. These boards are guessed and **not yet checked**; check each with one request before adding:
+
+| Company | Guessed board |
+|---|---|
+| Vanguard | `vanguard.wd5/vanguard/vanguard_external` |
+| TIAA | `tiaa.wd1/tiaa/Search` |
+| UnitedHealth Group (Optum) | `uhg.wd1/uhg/External` |
+| Evernorth (Cigna) | `cigna.wd5/cigna/cignacareers` |
+| Carelon (Elevance) | `elevancehealth.wd1/elevancehealth/ANT` |
+| Novartis | `novartis.wd3/novartis/Novartis_Careers` |
+| Eli Lilly | `lilly.wd5/lilly/LLY` |
+| Sanofi | `sanofi.wd3/sanofi/SanofiCareers` |
+| Amgen | `amgen.wd1/amgen/Careers` |
+| Bristol Myers Squibb | `bristolmyerssquibb.wd5/bristolmyerssquibb/BMS` |
+| Medtronic | `medtronic.wd1/medtronic/MedtronicCareers` |
+| Zoetis | `zoetis.wd5/zoetis/zoetis` |
+| Stryker | `stryker.wd1/stryker/StrykerCareers` |
+| GE HealthCare | `gehc.wd5/gehc/GEHC_ExternalSite` |
+| Target | `target.wd5/target/targetcareers` |
+| Nike | `nike.wd1/nike/nke` |
+| Warner Bros. Discovery | `warnerbros.wd5/warnerbros/global` |
+| Electronic Arts | `ea.wd1/ea/EA_External_Career_Site` |
+| Micron | `micron.wd1/micron/External` |
+| Analog Devices | `analogdevices.wd1/analogdevices/External` |
+| Cadence | `cadence.wd1/cadence/External_Careers` |
+| Western Digital | `wdc.wd1/wdc/WD` |
+| Dell | `dell.wd1/dell/External` |
+| HP | `hp.wd5/hp/ExternalCareerSite` |
+| Shell | `shell.wd3/shell/ShellCareers` |
+| Caterpillar | `cat.wd5/cat/CaterpillarCareers` |
+| John Deere | `johndeere.wd5/johndeere/JohnDeere` |
+| Boeing | `boeing.wd1/boeing/EXTERNAL_CAREERS` |
+| Airbus | `ag.wd3/ag/Airbus` |
+| Carrier | `carrier.wd5/carrier/jobs` |
+| Otis | `otis.wd5/otis/REC_Ext_Gateway` |
+| KLA | `kla.wd1/kla/Search` |
+| Applied Materials | `amat.wd1/amat/External` |
+| ICE | `ice.wd1/ice/ICE` |
+| McDonald's | `mcdonalds.wd5/mcdonalds/mcdonaldscareers` |
+| Providence | `providence.wd5/providence/IJP` |
+| Ralph Lauren | `ralphlauren.wd5/ralphlauren/RalphLauren` |
+| Accenture | `accenture.wd103/accenturecareers` (seen on its site) |
+| NXP | site name not `careers` (answered 422) |
+
+Not added:
+- **Citizens Financial Group (CFG):** its Oracle site (`hcgn.fa.us2/CX_1`) lists only US jobs (446, no India location). No India hiring site was found on its careers pages.
+- **Refused the crawler (403 or bot check):** Uber, Tesco, Schneider Electric, Rolls-Royce. SAP was already known for its Cloudflare challenge page.
+- **On platforms without a reader:**
+  - Synopsys (Avature)
+  - Arm (iCIMS)
+  - EY (SuccessFactors)
+  - Lam Research (SuccessFactors and Eightfold app)
+  - Deloitte USI, Siemens and Bosch: no public board found on their careers pages
+- **No board found:** Goldman Sachs (`higher.gs.com`, an app with no public board found) and Mercedes-Benz R&D India.

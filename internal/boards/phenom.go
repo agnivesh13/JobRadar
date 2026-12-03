@@ -43,9 +43,12 @@ type phenomSite struct{ locale, name string }
 var phenomHosts = map[string]phenomSite{
 	"careers.idfcfirst.bank.in": {locale: "in/en", name: "IDFC FIRST Bank"},
 	"careers.marsh.com":         {locale: "global/en", name: "Marsh McLennan"}, // 1,906 jobs worldwide, 22 Nov 2026
+	// Checked 3 Dec 2026; robots.txt disallows only apply, chatbot, widget and tracking paths.
+	"talent.lowes.com": {locale: "in/en", name: "Lowe's India"}, // the India site: 39 jobs (us/en has 3,483 US jobs)
+	"careers.abb":      {locale: "global/en", name: "ABB"},      // 2,092 worldwide
 }
 
-var phenomRe = regexp.MustCompile(`(?i)\b(careers\.idfcfirst\.bank\.in|careers\.marsh\.com)/`)
+var phenomRe = regexp.MustCompile(`(?i)\b(careers\.idfcfirst\.bank\.in|careers\.marsh\.com|talent\.lowes\.com|careers\.abb)/`)
 
 func phenomToken(m []string) string {
 	host := strings.ToLower(m[1])

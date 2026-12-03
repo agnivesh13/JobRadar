@@ -62,9 +62,11 @@ var eightfoldHosts = map[string]eightfoldSite{
 	"jobs.ericsson.com":   {domain: "ericsson.com", name: "Ericsson"},
 	"jobs.amdocs.com":     {domain: "amdocs.com", name: "Amdocs"},                // 27 Nov 2026: 52 worldwide, 10 in India
 	"netapp.eightfold.ai": {domain: "netapp.com", name: "NetApp", applyV2: true}, // PCSX "not enabled"; 72 in India
+	// Checked 3 Dec 2026: robots.txt allows /careers and /api/pcsx; PCSX answers (apply/v2 is refused).
+	"infineon.eightfold.ai": {domain: "infineon.com", name: "Infineon"},
 }
 
-var eightfoldRe = regexp.MustCompile(`(?i)\b(apply\.careers\.microsoft\.com|careers\.qualcomm\.com|hsbc\.eightfold\.ai|mlp\.eightfold\.ai|jobs\.ericsson\.com|jobs\.amdocs\.com|netapp\.eightfold\.ai)/(?:careers|api/pcsx|api/apply)`)
+var eightfoldRe = regexp.MustCompile(`(?i)\b(apply\.careers\.microsoft\.com|careers\.qualcomm\.com|hsbc\.eightfold\.ai|mlp\.eightfold\.ai|jobs\.ericsson\.com|jobs\.amdocs\.com|netapp\.eightfold\.ai|infineon\.eightfold\.ai)/(?:careers|api/pcsx|api/apply)`)
 
 func eightfoldToken(m []string) string {
 	host := strings.ToLower(m[1])

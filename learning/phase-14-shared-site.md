@@ -83,3 +83,12 @@ Open: Search Atlas's careers URL had been replaced by a Teamtailor recruiter das
 6. **Same posting stored twice (108 rows, 65 companies).** A posting whose title or location changed (Samsara's "Data Engineer" became "Senior Data Engineer") got a new fingerprint and a second row, while the old title stayed listed.
    - `UpsertJob` now first moves the existing row with the same company and URL to the new fingerprint.
    - The 108 stale copies were closed; none was in the tracker.
+
+## Follow-up: India GCCs and a jammed queue (3 Dec 2026)
+
+- **Added:** 12 India GCC boards (see skipped-companies.md, "India GCCs"). Infineon was added to the Eightfold hosts, and Lowe's India and ABB to the Phenom hosts. Within minutes Texas Instruments had 10 matches, ABB 3, and Infineon, KPMG and Lowe's 2 each.
+- **DNS blip:** at 12:24–12:25 UTC Docker's resolver answered "no such host" for real Workday hosts. It came from this machine's network, not the sites, and the robots.txt retry covered it.
+- **Jammed queue:**
+  - Problem: tasks for a lane resting 30 minutes after a bot challenge were re-queued every 2 seconds (about 200,000 messages). The 440 of them counted as backlog, so the scheduler started no other crawl and no page was fetched for minutes.
+  - Fix: a rest longer than 2 minutes (`fetchMaxPark`) now gives the page up for this crawl ("not fetched: ..."), through the normal failure path. The crawl closes and the company is tried again later.
+  - Known side effect: a crawl that loses only some of its pages this way gives the unread jobs a miss, and two misses close them. That was already true of any partial failure.

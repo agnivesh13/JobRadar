@@ -66,6 +66,10 @@ func emitter(ctx context.Context, d *app.Deps, busy *atomic.Int64) *events.Emitt
 // fetchMaxAhead is the longest a fetch worker waits for a domain's slot.
 const fetchMaxAhead = 15 * time.Second
 
+// fetchMaxPark is the longest a task is put back in the queue for its
+// domain's lane; a longer rest gives the page up for this crawl.
+const fetchMaxPark = 2 * time.Minute
+
 func fetchSubject(priority string) string {
 	if priority == "high" {
 		return queue.SubjFetchHigh
@@ -233,16 +237,26 @@ func RunFetcher(ctx context.Context, d *app.Deps, concurrency int) error {
 		fetched, err := fetcher.Handle(ctx, t)
 		var laneBusy *crawl.BusyError
 		if errors.As(err, &laneBusy) {
-			// Not a failure, so not a retry (retries count towards the dead
-			// letter): put a copy at the back of the queue and ack this one.
-			// The pause keeps a queue holding only this domain from spinning.
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(min(laneBusy.For, 2*time.Second)):
+			if laneBusy.For <= fetchMaxPark {
+				// A short wait: not a failure, so not a retry (retries count
+				// towards the dead letter). Put a copy at the back of the queue
+				// and ack this one; the pause stops a queue holding only this
+				// domain from spinning.
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(min(laneBusy.For, 2*time.Second)):
+				}
+				t.Deferrals++
+				return d.Queue.Publish(ctx, fetchSubject(t.Priority), fmt.Sprintf("t:%s:%s:d%d", t.CrawlID, short(t.URL), t.Deferrals), t)
 			}
-			t.Deferrals++
-			return d.Queue.Publish(ctx, fetchSubject(t.Priority), fmt.Sprintf("t:%s:%s:d%d", t.CrawlID, short(t.URL), t.Deferrals), t)
+			// A long rest (a bot challenge, a long Retry-After): give the page
+			// up for this crawl, through the normal failure path, so the crawl
+			// closes (closing nothing) and the company is tried again later.
+			// Keeping such tasks queued filled the queue on 3 Dec 2026: 440
+			// Workday tasks bounced for 30 minutes and, counted as backlog,
+			// stopped the scheduler from starting any other crawl.
+			fetched, err = model.Fetched{Task: t, Failed: "not fetched: " + laneBusy.Error()}, nil
 		}
 		fe := events.Event{Stage: events.StageFetch, Outcome: "ok", CompanyID: t.CompanyID, Company: t.Company, URL: t.URL, SearchID: t.SearchID, DurationMS: int(time.Since(start).Milliseconds())}
 		switch {
