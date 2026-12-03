@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -65,6 +66,20 @@ func emitter(ctx context.Context, d *app.Deps, busy *atomic.Int64) *events.Emitt
 
 // fetchMaxAhead is the longest a fetch worker waits for a domain's slot.
 const fetchMaxAhead = 15 * time.Second
+
+// failOutcome is the event outcome of a failed page or crawl: "waiting" when
+// the page was not fetched because its site's lane is resting (a bot
+// challenge or a long back-off; nothing was sent), otherwise "error". The
+// Live screen shows waiting in grey and does not count it as an error.
+func failOutcome(failed string) string {
+	if strings.Contains(failed, notFetched) {
+		return "waiting"
+	}
+	return "error"
+}
+
+// notFetched starts the failure of a page given up on a long lane rest.
+const notFetched = "not fetched: "
 
 // fetchMaxPark is the longest a task is put back in the queue for its
 // domain's lane; a longer rest gives the page up for this crawl.
@@ -256,7 +271,7 @@ func RunFetcher(ctx context.Context, d *app.Deps, concurrency int) error {
 			// Keeping such tasks queued filled the queue on 3 Dec 2026: 440
 			// Workday tasks bounced for 30 minutes and, counted as backlog,
 			// stopped the scheduler from starting any other crawl.
-			fetched, err = model.Fetched{Task: t, Failed: "not fetched: " + laneBusy.Error()}, nil
+			fetched, err = model.Fetched{Task: t, Failed: notFetched + laneBusy.Error()}, nil
 		}
 		fe := events.Event{Stage: events.StageFetch, Outcome: "ok", CompanyID: t.CompanyID, Company: t.Company, URL: t.URL, SearchID: t.SearchID, DurationMS: int(time.Since(start).Milliseconds())}
 		switch {
@@ -265,7 +280,7 @@ func RunFetcher(ctx context.Context, d *app.Deps, concurrency int) error {
 		case fetched.Blocked != "":
 			fe.Outcome, fe.Detail = "blocked", fetched.Blocked
 		case fetched.Failed != "":
-			fe.Outcome, fe.Detail = "error", fetched.Failed
+			fe.Outcome, fe.Detail = failOutcome(fetched.Failed), fetched.Failed
 		case fetched.Status != 200:
 			fe.Outcome, fe.Detail = "error", fmt.Sprintf("http %d", fetched.Status)
 		case fetched.Unchanged:
@@ -316,7 +331,7 @@ func RunExtractor(ctx context.Context, d *app.Deps, concurrency int) error {
 		ee := events.Event{Stage: events.StageExtract, Outcome: "ok", CompanyID: t.CompanyID, Company: t.Company, URL: t.URL, SearchID: t.SearchID, N: len(ex.Jobs), DurationMS: int(time.Since(start).Milliseconds())}
 		switch {
 		case ex.Done != nil && ex.Done.Failed != "":
-			ee.Outcome, ee.Detail = "error", ex.Done.Failed
+			ee.Outcome, ee.Detail = failOutcome(ex.Done.Failed), ex.Done.Failed
 		case ex.Done != nil && ex.Done.Unchanged:
 			ee.Outcome = "unchanged"
 		case ex.Note != "":
@@ -432,7 +447,7 @@ func RunScorer(ctx context.Context, d *app.Deps) error {
 				de := events.Event{Stage: events.StageScore, Outcome: "ok", CompanyID: m.Done.CompanyID, Company: m.Done.Company, SearchID: m.Done.SearchID, N: m.Done.JobCount, Detail: fmt.Sprintf("crawl complete, %d jobs", m.Done.JobCount)}
 				switch {
 				case m.Done.Failed != "":
-					de.Outcome, de.Detail = "error", m.Done.Failed
+					de.Outcome, de.Detail = failOutcome(m.Done.Failed), m.Done.Failed
 				case m.Done.Unchanged:
 					de.Outcome, de.Detail = "unchanged", "crawl complete, nothing changed"
 				}

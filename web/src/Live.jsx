@@ -8,6 +8,7 @@ const outcomeStyle = {
   ok: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   new: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
   unchanged: 'bg-slate-50 text-slate-500 ring-slate-200',
+  waiting: 'bg-slate-50 text-slate-500 ring-slate-200',
   info: 'bg-sky-50 text-sky-700 ring-sky-200',
   retry: 'bg-amber-50 text-amber-800 ring-amber-200',
   blocked: 'bg-amber-50 text-amber-800 ring-amber-200',
