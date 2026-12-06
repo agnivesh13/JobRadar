@@ -47,6 +47,9 @@ export const staticApi = {
     const offset = Number(f.offset) || 0
     return { jobs: all.slice(offset, offset + (Number(f.limit) || 50)), total: all.length }
   },
+  async activity() {
+    return (await load()).activity || { now: [], recent: [] }
+  },
   async job(id) {
     const r = await fetch(`/data/jobs/${encodeURIComponent(id)}.json`, { cache: 'no-cache' })
     // Pages answers an unknown path with the site's index page, not a 404.

@@ -174,3 +174,30 @@ lifts:
 
 I checked the rest SQL on a throwaway lane: 30, 30 again (overlapping
 challenge), 60, 120, then cleared by one success.
+
+## Laptop speed-ups, Zoho Recruit, crawl activity panel (6 Dec 2026)
+
+- **Where the time goes:** with 20 CPUs, every service sat near 0% CPU.
+  Crawling is bounded by waiting on sites and the per-domain limit, not by
+  computing. The workers that do the waiting got more slots:
+  - fetch concurrency 4 → 12 per container
+  - extract concurrency 2 → 4
+  - renderer tabs 2 → 4 (memory limit 2 GB)
+  - fetch backlog 300 → 600
+
+  Once the rule is per site rather than global, more slots mean more sites in
+  parallel, and politeness doesn't change. Each pool is capped at 12
+  connections, and Postgres `max_connections` went up to 200.
+- **Catch-up after the laptop is off:** the database already holds the list.
+  `DueCompanies` takes the oldest-due first, and the JetStream queue persists
+  on disk. The Live screen now shows "Due to crawl" and how long the oldest
+  has been waiting.
+- **Renderer hog:** Freyr Energy's Zoho Recruit site had all 183 job pages
+  rendered every day, about 11 s each, and 2 jobs came out. The careers page
+  turned out to carry every job as escaped JSON in `<input id="jobs">`. The
+  new `zohorecruit` reader gets 174 jobs from one plain request.
+- **Activity panel:** the public site shows companies being crawled now and
+  the last 20 finished crawls. It's computed from `companies` each time, so
+  nothing builds up. On Pages it's as of the last upload. Because the panel
+  changes every round, a snapshot is uploaded every 2 hours (12 a day, well
+  under 500 a month).

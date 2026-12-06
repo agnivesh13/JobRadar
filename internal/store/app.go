@@ -364,3 +364,49 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 		FROM jobs WHERE closed_at IS NULL`).Scan(&st.Companies, &st.OpenJobs, &st.Matched, &st.MatchedStated, &st.MatchedUnknow, &st.Tracked)
 	return st, err
 }
+
+// RecentCrawl is one line of the public site's crawl activity panel.
+type RecentCrawl struct {
+	Company string    `json:"company"`
+	At      time.Time `json:"at"`
+	Jobs    int       `json:"jobs"`   // open postings
+	Listed  int       `json:"listed"` // of them, on the public list
+}
+
+// Activity is what the crawler is doing: companies being crawled now, and
+// the last `limit` crawls that finished, newest first. It is read from the
+// companies table each time, so nothing accumulates.
+func (s *Store) Activity(ctx context.Context, limit int) (now []string, recent []RecentCrawl, err error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT name FROM companies
+		WHERE status = 'active' AND scheduled_at > now() - interval '15 minutes'
+		  AND (last_crawled_at IS NULL OR scheduled_at > last_crawled_at)
+		ORDER BY scheduled_at DESC LIMIT 5`)
+	if err != nil {
+		return nil, nil, err
+	}
+	if now, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return nil, nil, err
+	}
+	rows, err = s.Pool.Query(ctx, `
+		SELECT c.name, c.last_crawled_at,
+		       (SELECT count(*) FROM jobs j WHERE j.company_id = c.id AND j.closed_at IS NULL),
+		       (SELECT count(*) FROM jobs j WHERE j.company_id = c.id AND j.closed_at IS NULL AND j.matched)
+		FROM companies c
+		WHERE c.status = 'active' AND c.last_crawled_at IS NOT NULL
+		ORDER BY c.last_crawled_at DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	recent, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (RecentCrawl, error) {
+		var c RecentCrawl
+		return c, r.Scan(&c.Company, &c.At, &c.Jobs, &c.Listed)
+	})
+	if now == nil {
+		now = []string{}
+	}
+	if recent == nil {
+		recent = []RecentCrawl{}
+	}
+	return now, recent, err
+}

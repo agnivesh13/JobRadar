@@ -56,7 +56,7 @@ export default function PublicApp() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-4">
+        <div className="mx-auto max-w-7xl px-4 py-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="flex items-center gap-2 text-lg font-semibold text-slate-900">
               <span className="grid h-7 w-7 place-items-center rounded-md bg-indigo-600 text-sm text-white">JR</span>JobRadar
@@ -73,15 +73,67 @@ export default function PublicApp() {
           </p>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-5">
-        <Board stats={stats} marks={marks} setMark={setMark} />
-      </main>
-      <footer className="mx-auto max-w-5xl px-4 pb-8 text-xs leading-5 text-slate-500">
+      <div className="mx-auto max-w-7xl px-4 py-5 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6">
+        <aside className="hidden lg:block">
+          <div className="sticky top-4"><Activity /></div>
+        </aside>
+        <main className="min-w-0">
+          <details className="mb-4 rounded-lg bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200 lg:hidden">
+            <summary className="cursor-pointer text-sm font-medium text-slate-700">Crawl activity</summary>
+            <div className="mt-3"><Activity bare /></div>
+          </details>
+          <Board stats={stats} marks={marks} setMark={setMark} />
+        </main>
+      </div>
+      <footer className="mx-auto max-w-7xl px-4 pb-8 text-xs leading-5 text-slate-500">
         A student project, not an official placement-cell listing. Postings are copied from public career pages and can be out of date:
         always check the company's page before applying. Your saved and applied marks stay in this browser only.
       </footer>
     </div>
   )
+}
+
+// What the crawler is doing: companies being crawled, then the last 20
+// finished crawls as a timeline, newest first. The list never grows: older
+// crawls drop off the end. On the static site it is as of the last upload.
+function Activity({ bare = false }) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    const load = () => api.activity().then(setData).catch(() => {})
+    load()
+    if (STATIC) return undefined
+    const t = setInterval(load, 30000)
+    return () => clearInterval(t)
+  }, [])
+  const body = (
+    <>
+      {!bare && <h2 className="text-sm font-semibold text-slate-900">Crawl activity</h2>}
+      {!data && <p className="mt-2 text-xs text-slate-400">Loading…</p>}
+      {data && (
+        <ol className="relative mt-3 space-y-3 border-l border-slate-200 pl-4">
+          {data.now.map((name) => (
+            <li key={'now-' + name} className="relative">
+              <span className="absolute -left-[1.3rem] top-1.5 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+              <p className="truncate text-sm font-medium text-slate-900" title={name}>{name}</p>
+              <p className="text-xs text-emerald-700">crawling{STATIC ? ' (at last update)' : ' now'}</p>
+            </li>
+          ))}
+          {data.recent.map((r) => (
+            <li key={r.company + r.at} className="relative">
+              <span className="absolute -left-[1.2rem] top-1.5 h-2 w-2 rounded-full bg-indigo-400" />
+              <p className="truncate text-sm text-slate-800" title={r.company}>{r.company}</p>
+              <p className="text-xs text-slate-500">
+                {timeAgo(r.at)} · {r.jobs} {r.jobs === 1 ? 'job' : 'jobs'}{r.listed > 0 ? ` · ${r.listed} listed` : ''}
+              </p>
+            </li>
+          ))}
+          {data.now.length === 0 && data.recent.length === 0 && <li className="text-xs text-slate-400">No crawls yet.</li>}
+        </ol>
+      )}
+      <p className="mt-3 text-xs text-slate-400">Last {data?.recent.length || 20} companies checked. Older ones drop off automatically.</p>
+    </>
+  )
+  return bare ? body : <div className="rounded-lg bg-white px-4 py-4 shadow-sm ring-1 ring-slate-200">{body}</div>
 }
 
 function Board({ stats, marks, setMark }) {

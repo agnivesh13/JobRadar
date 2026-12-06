@@ -37,6 +37,7 @@ type SnapshotJob struct {
 type Snapshot struct {
 	GeneratedAt time.Time      `json:"generated_at"`
 	Stats       map[string]int `json:"stats"`
+	Activity    activityView   `json:"activity"`
 	Jobs        []SnapshotJob  `json:"jobs"`
 }
 
@@ -86,13 +87,18 @@ func ExportStatic(ctx context.Context, st *store.Store, dir string) (string, err
 	if err != nil {
 		return "", err
 	}
+	now, recent, err := st.Activity(ctx, ActivityMax)
+	if err != nil {
+		return "", err
+	}
 
 	snap := Snapshot{
 		GeneratedAt: time.Now().UTC().Truncate(time.Second),
 		Stats: map[string]int{
 			"companies": stats.Companies, "listed": len(rows),
 		},
-		Jobs: make([]SnapshotJob, len(rows)),
+		Activity: activityView{Now: now, Recent: recent},
+		Jobs:     make([]SnapshotJob, len(rows)),
 	}
 	for i, j := range rows {
 		p := toPublic(j)

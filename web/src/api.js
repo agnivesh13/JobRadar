@@ -20,6 +20,7 @@ export const api = {
   stats: () => request('GET', '/api/stats'),
   jobs: (params) => request('GET', '/api/jobs?' + qs(params)),
   job: (id) => request('GET', `/api/jobs/${id}`),
+  activity: () => request('GET', '/api/activity'),
   saveApplication: (id, patch) => request('PUT', `/api/jobs/${id}/application`, patch),
   tracker: () => request('GET', '/api/tracker'),
   settings: () => request('GET', '/api/settings'),

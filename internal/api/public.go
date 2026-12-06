@@ -75,6 +75,7 @@ func (p *Public) Handler() http.Handler {
 	mux.HandleFunc("GET /api/stats", p.stats)
 	mux.HandleFunc("GET /api/jobs", p.listJobs)
 	mux.HandleFunc("GET /api/jobs/{id}", p.getJob)
+	mux.HandleFunc("GET /api/activity", p.activity)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "no such endpoint")
 	})
@@ -169,6 +170,23 @@ func (p *Public) listJobs(w http.ResponseWriter, r *http.Request) {
 		jobs[i] = toPublic(j)
 	}
 	writeJSON(w, 200, map[string]any{"jobs": jobs, "total": total})
+}
+
+// ActivityMax is how many finished crawls the activity panel shows.
+const ActivityMax = 20
+
+type activityView struct {
+	Now    []string            `json:"now"`
+	Recent []store.RecentCrawl `json:"recent"`
+}
+
+func (p *Public) activity(w http.ResponseWriter, r *http.Request) {
+	now, recent, err := p.Store.Activity(r.Context(), ActivityMax)
+	if err != nil {
+		p.fail(w, err)
+		return
+	}
+	writeJSON(w, 200, activityView{Now: now, Recent: recent})
 }
 
 func (p *Public) getJob(w http.ResponseWriter, r *http.Request) {
