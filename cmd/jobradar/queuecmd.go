@@ -15,7 +15,8 @@ func init() { commands["queue"] = runQueue }
 // runQueue prints the state of every stream and consumer: how many messages
 // sit on each subject, and where each consumer stands. `queue -dead` also
 // prints the dead letters with the error that put them there. `queue -reset`
-// wipes the work queue (safe: Postgres holds all state).
+// wipes the work queue (safe: Postgres holds all state). `queue -clear-dead`
+// deletes the dead letters; their crawls were already closed when they died.
 func runQueue(ctx context.Context, cfg config.Config, args []string) error {
 	q, err := queue.Connect(ctx, cfg.NatsURL, "jobradar-queue")
 	if err != nil {
@@ -32,6 +33,16 @@ func runQueue(ctx context.Context, cfg config.Config, args []string) error {
 			return err
 		}
 		fmt.Println("work queue wiped and recreated")
+	}
+	if len(args) > 0 && args[0] == "-clear-dead" {
+		s, err := q.JS.Stream(ctx, queue.StreamDLQ)
+		if err != nil {
+			return err
+		}
+		if err := s.Purge(ctx); err != nil {
+			return err
+		}
+		fmt.Println("dead letters cleared")
 	}
 	for _, name := range []string{queue.StreamCrawl, queue.StreamDLQ} {
 		s, err := q.JS.Stream(ctx, name)

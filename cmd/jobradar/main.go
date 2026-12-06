@@ -36,7 +36,8 @@ tools:
   crawl       single-process crawl without the queue (-limit, -workers, -force)
   recrawl     ask the scheduler to re-crawl every company now
   verify      check pipeline invariants: nothing lost, nothing duplicated
-  queue       show queue state (-dead lists dead letters, -reset wipes the work queue)
+  queue       show queue state (-dead lists dead letters, -clear-dead deletes them,
+              -reset wipes the work queue)
   export DIR  write the public job list as static JSON into DIR (for Cloudflare Pages);
               prints a hash of the content, which changes only when the jobs do
 `
