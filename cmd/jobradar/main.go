@@ -37,6 +37,8 @@ tools:
   recrawl     ask the scheduler to re-crawl every company now
   verify      check pipeline invariants: nothing lost, nothing duplicated
   queue       show queue state (-dead lists dead letters, -reset wipes the work queue)
+  export DIR  write the public job list as static JSON into DIR (for Cloudflare Pages);
+              prints a hash of the content, which changes only when the jobs do
 `
 
 func main() {
@@ -67,6 +69,7 @@ var commands = map[string]command{
 	"migrate": runMigrate,
 	"api":     runAPI,
 	"public":  runPublic,
+	"export":  runExport,
 }
 
 func runMigrate(ctx context.Context, cfg config.Config, _ []string) error {
@@ -106,6 +109,25 @@ func runPublic(ctx context.Context, cfg config.Config, _ []string) error {
 	log := slog.Default().With("service", "public")
 	p := &api.Public{Store: st, WebDir: cfg.WebDir, Log: log}
 	return app.Serve(ctx, cfg.HTTPAddr, p.Handler(), log)
+}
+
+// runExport writes the static snapshot of the public site (see
+// api.ExportStatic) and prints its content hash on stdout.
+func runExport(ctx context.Context, cfg config.Config, args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: jobradar export DIR")
+	}
+	st, err := store.OpenReadOnly(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	hash, err := api.ExportStatic(ctx, st, args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Println(hash)
+	return nil
 }
 
 // service wraps a background role: connect, expose /healthz, run until the

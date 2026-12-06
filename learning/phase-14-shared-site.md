@@ -112,3 +112,34 @@ answer is cached for 15 s.
   that no longer exists still gives up after five attempts.
 
 Code: `internal/crawl/netcheck.go`, with tests in `netcheck_test.go`.
+
+## Student site on Cloudflare Pages (6 Dec 2026)
+
+Oracle's sign-up kept failing at its final fraud check, so the plan for a
+server fell through. I didn't want students depending on my laptop being on,
+but the crawler still needs a machine running all the time.
+
+The way round it was to separate the student site from the crawler. The
+public site only ever reads, so it can be plain files:
+
+- `jobradar export DIR` writes `jobs.json` (every listed job, no description)
+  and `jobs/<id>.json` (one job with its description). The files hold the same
+  `PublicJob` fields as the `public` service, so nothing personal leaks.
+- The role filter's Postgres regexes are applied at export time and stored as
+  a `roles` list on each job.
+- A build with `VITE_STATIC=1` reads these files instead of calling the API,
+  and filters and pages the jobs in the browser (`web/src/staticApi.js`). This
+  build leaves the admin screens out of the bundle.
+- The `pages` service (Compose profile `pages`) exports every two hours and
+  uploads with wrangler only when the content hash changed. The hash ignores
+  the timestamp. Cloudflare's free plan allows 500 uploads a month.
+
+Checks:
+
+- 554 jobs exported, and the counts per role and for "hyderabad" are the same
+  as the live public API's.
+- Running the export twice with no new jobs gave the same hash.
+
+One detail: when a file doesn't exist, Pages serves the site's `index.html`
+with status 200 instead of a 404. So the detail view checks the content type
+before parsing the job.

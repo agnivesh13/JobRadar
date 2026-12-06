@@ -7,6 +7,8 @@ COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
 RUN npm run build
+# The public site alone, reading a static snapshot (for Cloudflare Pages).
+RUN VITE_STATIC=1 npx vite build --outDir dist-static
 
 FROM golang:1.27 AS build
 WORKDIR /src
@@ -31,3 +33,12 @@ FROM app AS renderer
 USER root
 RUN apk add --no-cache chromium
 USER jobradar
+
+# Publishes the public site to Cloudflare Pages (deploy/pages/publish.sh).
+FROM node:22-alpine AS pages
+RUN npm install -g wrangler@4.162.0
+COPY --from=build /out/jobradar /usr/local/bin/jobradar
+COPY --from=web /web/dist-static /app/site
+COPY deploy/pages/ /app/pages/
+USER node
+ENTRYPOINT ["sh", "/app/pages/publish.sh"]

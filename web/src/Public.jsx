@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from './api'
+import { api as liveApi } from './api'
+import { staticApi } from './staticApi'
 import { Badge, Button, ErrorNote, LEVELS, formatSalary, inputClass, timeAgo } from './ui'
 
-// The read-only site shared with other students (served by `jobradar public`).
-// Nothing here writes to the server: a student's saved/applied marks live in
-// their own browser.
+// The read-only site shared with other students. It is served either by
+// `jobradar public`, or as static files on Cloudflare Pages (a build with
+// VITE_STATIC=1, reading the snapshot `jobradar export` writes). Nothing here
+// writes to a server: a student's saved/applied marks live in their browser.
+const STATIC = import.meta.env.VITE_STATIC === '1'
+const api = STATIC ? staticApi : liveApi
 
 const TABS = [
   ['all', 'All jobs', 'listed'],
@@ -45,7 +49,8 @@ function useMarks() {
 
 export default function PublicApp() {
   const [stats, setStats] = useState(null)
-  useEffect(() => { api.stats().then((d) => setStats(d.stats)).catch(() => {}) }, [])
+  const [updated, setUpdated] = useState(null)
+  useEffect(() => { api.stats().then((d) => { setStats(d.stats); setUpdated(d.generated_at || null) }).catch(() => {}) }, [])
   const [marks, setMark] = useMarks()
 
   return (
@@ -61,6 +66,7 @@ export default function PublicApp() {
                 <span className="tabular-nums">{stats.listed}</span> openings from <span className="tabular-nums">{stats.companies}</span> companies
               </span>
             )}
+            {updated && <span className="text-sm text-slate-400">updated {timeAgo(updated)}</span>}
           </div>
           <p className="mt-2 text-sm text-slate-600">
             Internships and fresher tech jobs in India, collected daily from company career sites. Apply on the company's own page.

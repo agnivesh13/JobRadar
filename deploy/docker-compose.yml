@@ -98,6 +98,25 @@ services:
       <<: *worker-health
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
 
+  # Uploads the public job list to Cloudflare Pages every two hours when it
+  # changed, so the student site stays up while this machine is off. Off
+  # unless COMPOSE_PROFILES includes "pages" (see deploy/DEPLOY.md).
+  pages:
+    <<: *app
+    image: jobradar-pages:dev
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: pages
+    entrypoint: ["sh", "/app/pages/publish.sh"]
+    command: []
+    profiles: ["pages"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+
   # Two schedulers run; a Postgres advisory lock makes exactly one the leader.
   scheduler:
     <<: *app

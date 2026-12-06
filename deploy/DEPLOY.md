@@ -1,5 +1,64 @@
 # Deploying JobRadar (free tier)
 
+There are two ways to share the job list. Start with A: it needs no server and no card.
+
+| | A. Cloudflare Pages + your PC | B. Oracle Cloud VM |
+|---|---|---|
+| Crawler runs on | your PC, while it is on | a free VM, always |
+| Student site | Cloudflare Pages: always up, shows the last upload | the `public` service through a Tunnel |
+| Admin (settings, resume, tracker) | http://localhost:8080 on your PC | `jobradar-admin.agnivesh.dev` behind Cloudflare Access |
+| Needs | a free Cloudflare account | an Oracle account (card check) and a domain on Cloudflare |
+
+---
+
+# A. Cloudflare Pages, crawler on your PC
+
+The `pages` service runs next to the crawler. Every two hours it writes the listed jobs as static JSON (`jobradar export`) and, when they changed, uploads the site to Cloudflare Pages. Students load it from Cloudflare, so the site stays up while your PC is off; the jobs then stop updating until it is back on (the header says "updated … ago").
+
+What is uploaded: exactly what the public site shows, job postings only. No fit score, reason, tracker status, settings or resume: the export uses the same `PublicJob` fields as the `public` service.
+
+## A1. Cloudflare account and token
+
+1. Sign up at dash.cloudflare.com (free; no card).
+2. Account ID: on the dashboard home, the account's menu (⋯) → Copy account ID. It is also in the address bar: `dash.cloudflare.com/<account id>/…`.
+3. API token: My Profile → API Tokens → Create Token → **Create Custom Token**:
+   - Permissions: **Account → Cloudflare Pages → Edit** (nothing else)
+   - Account resources: your account
+   - Create, and copy the token (it is shown once).
+
+## A2. Configure and start
+
+In `deploy/.env` (copy `deploy/.env.example` if it does not exist; it is ignored by git):
+```
+CLOUDFLARE_API_TOKEN=<token>
+CLOUDFLARE_ACCOUNT_ID=<account id>
+PAGES_PROJECT=jobradar
+```
+In `.env` at the repo root (also ignored by git), turn the service on:
+```
+COMPOSE_PROFILES=render,pages
+```
+Then:
+```
+docker compose up -d --build
+docker compose logs -f pages        # expect "pages: published N jobs"
+```
+The first run creates the Pages project. The site is then at `https://<project>.pages.dev` (Cloudflare adds a suffix if the name is taken; the log and the Pages dashboard show the address).
+
+## A3. Your own address (optional)
+
+If `agnivesh.dev` is on Cloudflare: Workers & Pages → `jobradar` → Custom domains → Set up a custom domain → `jobradar.agnivesh.dev`. If that name was set up as a Tunnel hostname for option B, remove it from the tunnel first.
+
+## A4. Limits
+
+- Free plan: 500 uploads a month. The default of one every 120 minutes, and only when the jobs changed, stays under 360. Do not set `PAGES_INTERVAL_MIN` below 90.
+- 20,000 files a site: one file per listed job (about 550 today) plus the list.
+- Two crawlers must never run at once (the one-request-per-second-per-domain rule): if you later move to option B, stop the PC's stack.
+
+---
+
+# B. Oracle Cloud VM
+
 One Oracle Cloud Always Free VM runs the whole stack. Cloudflare (free plan) puts two sites in front of it:
 
 | Address | Serves | Who can open it |
