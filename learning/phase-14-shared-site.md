@@ -143,3 +143,34 @@ Checks:
 One detail: when a file doesn't exist, Pages serves the site's `index.html`
 with status 200 instead of a 404. So the detail view checks the content type
 before parsing the job.
+
+## Workday: back off harder, test with one company, then slow start (6 Dec 2026)
+
+The numbers showed this wasn't a speed problem:
+
+- On 5 Dec, wd12 served 2,027 pages in an afternoon without a challenge.
+- On wd1, wd3 and wd5, the first request after each 30-minute rest was
+  challenged again. A test from Node.js got the same 429 challenge, so the
+  block is on this IP for those clusters, not on the Go client.
+- 89 of the 101 active Workday companies sit on those three clusters.
+
+We can't get round the block (no proxies, no other User-Agent, no solving), so
+the scheduler now just stops knocking and finds out cheaply when the block
+lifts:
+
+1. **Doubling rests.** `Limiter.Rest` counts challenges in a row per lane
+   (`domain_slots.strikes`): 30 min, 1 h, 2 h, and so on up to 12 h. A
+   challenge that arrives while the lane is already resting doesn't count.
+2. **Hold, don't fail.** `pipeline.LaneGate` in the scheduler leader
+   postpones companies on a resting lane (`companies.not_before`) with a grey
+   "waiting: …" note, instead of starting crawls that can only fail. A pending
+   "Crawl" click is dropped as well, because it would only collect another
+   challenge.
+3. **One probe.** When a rest ends, one company tests the lane and the others
+   wait `ProbeWait` (10 min). If the probe gets through, `Limiter.Recovered`
+   clears the record; if it's challenged, the next rest is twice as long.
+4. **Slow start.** For an hour after recovering, a lane is spaced at least 3 s
+   between requests, so the backlog doesn't trip it again.
+
+I checked the rest SQL on a throwaway lane: 30, 30 again (overlapping
+challenge), 60, 120, then cleared by one success.

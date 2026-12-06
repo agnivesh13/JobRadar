@@ -108,6 +108,7 @@ func RunScheduler(ctx context.Context, d *app.Deps) error {
 
 	wasLeader := false
 	lastPurge := time.Time{}
+	gate := pipeline.NewLaneGate()
 	ticker := time.NewTicker(schedulerTick)
 	defer ticker.Stop()
 	for {
@@ -117,7 +118,7 @@ func RunScheduler(ctx context.Context, d *app.Deps) error {
 			wasLeader = leader
 		}
 		if leader {
-			if err := scheduleTick(ctx, d, ev); err != nil && ctx.Err() == nil {
+			if err := scheduleTick(ctx, d, ev, gate); err != nil && ctx.Err() == nil {
 				d.Log.Warn("schedule tick failed", "err", err)
 			}
 			if !d.Control().Paused() {
@@ -139,7 +140,7 @@ func RunScheduler(ctx context.Context, d *app.Deps) error {
 	}
 }
 
-func scheduleTick(ctx context.Context, d *app.Deps, ev *events.Emitter) error {
+func scheduleTick(ctx context.Context, d *app.Deps, ev *events.Emitter, gate *pipeline.LaneGate) error {
 	if paused, err := d.Store.GetSetting(ctx, "paused"); err != nil || paused == "1" {
 		return err
 	}
@@ -178,12 +179,26 @@ func scheduleTick(ctx context.Context, d *app.Deps, ev *events.Emitter) error {
 	if err != nil {
 		return err
 	}
-	scheduled := 0
+	rests, err := d.Store.LaneRests(ctx)
+	if err != nil {
+		return err
+	}
+	scheduled, held := 0, 0
+	now := time.Now()
 	for _, c := range due {
 		task, err := pipeline.TaskFor(c.Company, c.CrawlID, c.Priority, "")
 		if err != nil {
 			// Nothing to crawl for this company yet; park it until it is edited.
 			d.Store.MarkManual(ctx, c.ID, err.Error())
+			continue
+		}
+		// A lane answering with bot checks: hold the company back instead of
+		// starting a crawl that can only collect another challenge.
+		if until, why := gate.Hold(rests, task.URL, now); !until.IsZero() {
+			if err := d.Store.DeferCompany(ctx, c.ID, until, why); err != nil {
+				return err
+			}
+			held++
 			continue
 		}
 		task.Force = c.Force
@@ -201,8 +216,8 @@ func scheduleTick(ctx context.Context, d *app.Deps, ev *events.Emitter) error {
 		ev.Emit(events.Event{Stage: events.StageSchedule, Outcome: "ok", CompanyID: c.ID, Company: c.Name, URL: task.URL, Detail: c.Priority + " priority"})
 		scheduled++
 	}
-	if scheduled > 0 {
-		d.Log.Info("scheduled", "companies", scheduled, "fetch_backlog", fetching)
+	if scheduled > 0 || held > 0 {
+		d.Log.Info("scheduled", "companies", scheduled, "held_for_lane_rest", held, "fetch_backlog", fetching)
 	}
 	return nil
 }

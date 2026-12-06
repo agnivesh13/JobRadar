@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -103,6 +104,8 @@ type CompanyRow struct {
 	OpenJobs     int    `json:"open_jobs"`
 	Matching     int    `json:"matching"`
 	InFlight     bool   `json:"in_flight"`
+	// NotBefore is set while the company waits for its lane's rest to end.
+	NotBefore *time.Time `json:"not_before"`
 }
 
 func (s *Store) ListCompanies(ctx context.Context, query string, limit, offset int) (rows []CompanyRow, total int, err error) {
@@ -117,7 +120,8 @@ func (s *Store) ListCompanies(ctx context.Context, query string, limit, offset i
 		SELECT `+companyCols+`, c.status_reason, c.source_detail,
 		       (SELECT count(*) FROM jobs j WHERE j.company_id = c.id AND j.closed_at IS NULL),
 		       (SELECT count(*) FROM jobs j WHERE j.company_id = c.id AND j.closed_at IS NULL AND j.matched AND j.salary_state <> 'below'),
-		       c.force_next OR (c.scheduled_at IS NOT NULL AND (c.last_crawled_at IS NULL OR c.scheduled_at > c.last_crawled_at) AND c.scheduled_at > now() - interval '15 minutes')
+		       c.force_next OR (c.scheduled_at IS NOT NULL AND (c.last_crawled_at IS NULL OR c.scheduled_at > c.last_crawled_at) AND c.scheduled_at > now() - interval '15 minutes'),
+		       CASE WHEN c.not_before > now() THEN c.not_before END
 		FROM companies c
 		WHERE c.status <> 'removed' AND ($1 = '%%' OR c.name ILIKE $1 OR c.domain ILIKE $1)
 		ORDER BY 16 DESC, c.name LIMIT $2 OFFSET $3`, like, limit, offset)
@@ -127,7 +131,7 @@ func (s *Store) ListCompanies(ctx context.Context, query string, limit, offset i
 	rows, err = pgx.CollectRows(r, func(row pgx.CollectableRow) (CompanyRow, error) {
 		var c CompanyRow
 		err := row.Scan(&c.ID, &c.Name, &c.Domain, &c.CareersURL, &c.BoardType, &c.BoardToken, &c.PayTier, &c.Source,
-			&c.FundingStage, &c.Status, &c.LastCrawledAt, &c.LastJobCount, &c.StatusReason, &c.SourceDetail, &c.OpenJobs, &c.Matching, &c.InFlight)
+			&c.FundingStage, &c.Status, &c.LastCrawledAt, &c.LastJobCount, &c.StatusReason, &c.SourceDetail, &c.OpenJobs, &c.Matching, &c.InFlight, &c.NotBefore)
 		return c, err
 	})
 	if rows == nil {

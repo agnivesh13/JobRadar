@@ -107,7 +107,16 @@ export default function Companies({ onChanged }) {
                   <span className="font-medium text-slate-900">{c.name}</span>
                   {c.domain && <span className="ml-2 text-xs text-slate-400">{c.domain}</span>}
                   {c.status === 'manual' && <Badge className="ml-2 bg-amber-50 text-amber-800 ring-amber-200" title={c.status_reason}>manual</Badge>}
-                  {c.status === 'active' && c.status_reason && <p className="text-xs text-rose-600">{c.status_reason}</p>}
+                  {c.status === 'active' && c.status_reason && (
+                    // A lane rest after a bot check ("waiting: …", or pages given
+                    // up because the lane rested: "not fetched: …") is not a failure.
+                    /^waiting:|not fetched:/.test(c.status_reason)
+                      ? <p className="text-xs text-slate-500">
+                          {c.status_reason}
+                          {c.not_before && ` · next try ${new Date(c.not_before).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                        </p>
+                      : <p className="text-xs text-rose-600">{c.status_reason}</p>
+                  )}
                   {c.status === 'manual' && <p className="text-xs text-amber-700">{c.status_reason}</p>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-slate-600">

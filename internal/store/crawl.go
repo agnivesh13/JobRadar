@@ -55,14 +55,18 @@ func (l *Limiter) Wait(ctx context.Context, domain string, minGap time.Duration)
 	var wait float64 // seconds until our reserved slot
 	// With MaxAhead set, the slot is reserved only if it is near enough; the
 	// check and the reservation are one statement, so workers cannot race.
+	// A lane that recovered from a bot challenge in the last hour runs at
+	// SlowStartGap at least (slow start), so a backlog does not trip it again.
 	err := l.Store.Pool.QueryRow(ctx, `
 		INSERT INTO domain_slots (domain, next_free_at)
 		VALUES ($1, now() + make_interval(secs => $2))
 		ON CONFLICT (domain) DO UPDATE
-		   SET next_free_at = GREATEST(domain_slots.next_free_at, now()) + make_interval(secs => $2)
+		   SET next_free_at = GREATEST(domain_slots.next_free_at, now()) + make_interval(secs =>
+		         CASE WHEN domain_slots.recovered_at > now() - interval '1 hour' THEN GREATEST($2, $4) ELSE $2 END)
 		 WHERE $3 <= 0 OR domain_slots.next_free_at <= now() + make_interval(secs => $3)
-		RETURNING EXTRACT(EPOCH FROM next_free_at - make_interval(secs => $2) - now())::float8`,
-		domain, gap, l.MaxAhead.Seconds()).Scan(&wait)
+		RETURNING EXTRACT(EPOCH FROM next_free_at - now())::float8
+		        - CASE WHEN recovered_at > now() - interval '1 hour' THEN GREATEST($2, $4) ELSE $2 END`,
+		domain, gap, l.MaxAhead.Seconds(), SlowStartGap.Seconds()).Scan(&wait)
 	if errors.Is(err, pgx.ErrNoRows) {
 		var ahead float64
 		if err := l.Store.Pool.QueryRow(ctx, `SELECT EXTRACT(EPOCH FROM next_free_at - now())::float8 FROM domain_slots WHERE domain = $1`, domain).Scan(&ahead); err != nil {
@@ -91,6 +95,89 @@ func (l *Limiter) Penalize(ctx context.Context, domain string, d time.Duration) 
 		ON CONFLICT (domain) DO UPDATE
 		   SET next_free_at = GREATEST(domain_slots.next_free_at, now() + make_interval(secs => $2))`,
 		domain, d.Seconds())
+	return err
+}
+
+// Bot-challenge rests. Workday's Cloudflare challenged this machine on its
+// wd1, wd3 and wd5 clusters for days (2-6 Dec 2026), while wd12 kept
+// answering. A fixed 30-minute rest meant every company on those clusters
+// was tried and failed every half hour; now each challenge in a row doubles
+// the rest, and the scheduler holds the lane's companies back (LaneRests).
+const (
+	RestBase = 30 * time.Minute
+	RestMax  = 12 * time.Hour
+	// SlowStartGap spaces requests to a lane for an hour after it recovers.
+	SlowStartGap = 3 * time.Second
+)
+
+// Rest records a bot challenge on a lane and returns how long it now rests:
+// RestBase doubled for each challenge in a row, at most RestMax. Challenges
+// that arrive while the lane already rests (requests that were in flight)
+// do not count again.
+func (l *Limiter) Rest(ctx context.Context, lane string) (time.Duration, error) {
+	var secs float64
+	err := l.Store.Pool.QueryRow(ctx, `
+		INSERT INTO domain_slots (domain, next_free_at, strikes, rest_until)
+		VALUES ($1, now() + make_interval(secs => $2), 1, now() + make_interval(secs => $2))
+		ON CONFLICT (domain) DO UPDATE SET
+		    strikes = CASE WHEN domain_slots.rest_until > now() THEN domain_slots.strikes
+		                   ELSE domain_slots.strikes + 1 END,
+		    rest_until = CASE WHEN domain_slots.rest_until > now() THEN domain_slots.rest_until
+		                   ELSE now() + make_interval(secs => LEAST($3, $2 * power(2, LEAST(domain_slots.strikes, 10)))) END,
+		    next_free_at = GREATEST(domain_slots.next_free_at,
+		                   CASE WHEN domain_slots.rest_until > now() THEN domain_slots.rest_until
+		                   ELSE now() + make_interval(secs => LEAST($3, $2 * power(2, LEAST(domain_slots.strikes, 10)))) END)
+		RETURNING EXTRACT(EPOCH FROM rest_until - now())::float8`,
+		lane, RestBase.Seconds(), RestMax.Seconds()).Scan(&secs)
+	return time.Duration(secs * float64(time.Second)), err
+}
+
+// Recovered clears a lane's challenge record after a request got through.
+// It changes nothing (and costs one index lookup) for a lane with none.
+func (l *Limiter) Recovered(ctx context.Context, lane string) error {
+	_, err := l.Store.Pool.Exec(ctx, `
+		UPDATE domain_slots SET strikes = 0, rest_until = NULL, recovered_at = now()
+		 WHERE domain = $1 AND strikes > 0`, lane)
+	return err
+}
+
+// LaneRest is a lane with challenges on record.
+type LaneRest struct {
+	Strikes   int
+	RestUntil time.Time // zero when the rest is over but no request has got through yet
+}
+
+// LaneRests lists lanes with challenges on record, for the scheduler.
+func (s *Store) LaneRests(ctx context.Context) (map[string]LaneRest, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT domain, strikes, CASE WHEN rest_until > now() THEN rest_until END
+		  FROM domain_slots WHERE strikes > 0`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]LaneRest{}
+	for rows.Next() {
+		var lane string
+		var r LaneRest
+		var until *time.Time
+		if err := rows.Scan(&lane, &r.Strikes, &until); err != nil {
+			return nil, err
+		}
+		if until != nil {
+			r.RestUntil = *until
+		}
+		out[lane] = r
+	}
+	return out, rows.Err()
+}
+
+// DeferCompany keeps a company out of DueCompanies until the given time,
+// with a note for the Companies screen. It is not a failure: fail_count and
+// the last crawl are untouched. A pending "Crawl" click is dropped too: the
+// lane would only challenge it, and adding to the challenges lengthens rests.
+func (s *Store) DeferCompany(ctx context.Context, id int64, until time.Time, reason string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE companies SET not_before = $2, status_reason = $3, force_next = false WHERE id = $1`, id, until, reason)
 	return err
 }
 
@@ -160,7 +247,8 @@ func (s *Store) DueCompanies(ctx context.Context, limit int) ([]DueCompany, erro
 		FROM companies
 		WHERE status = 'active' AND board_type <> 'unknown'
 		  AND (force_next OR (
-		        (last_crawled_at IS NULL OR last_crawled_at + crawl_interval <= now())
+		        (not_before IS NULL OR not_before <= now())
+		    AND (last_crawled_at IS NULL OR last_crawled_at + crawl_interval <= now())
 		    AND (scheduled_at IS NULL OR scheduled_at + make_interval(mins => 15 * power(2, LEAST(fail_count, 6))::int) <= now())))
 		ORDER BY force_next DESC, (next_priority = 'high') DESC, last_crawled_at NULLS FIRST, id
 		LIMIT $1`, limit)

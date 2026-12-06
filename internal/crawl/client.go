@@ -23,6 +23,11 @@ type Limiter interface {
 	Wait(ctx context.Context, domain string, minGap time.Duration) error
 	// Penalize pushes the domain's next free slot at least d into the future.
 	Penalize(ctx context.Context, domain string, d time.Duration) error
+	// Rest records a bot challenge on the lane and returns how long it now
+	// rests; it grows with each challenge in a row.
+	Rest(ctx context.Context, lane string) (time.Duration, error)
+	// Recovered clears the lane's challenge record once a request got through.
+	Recovered(ctx context.Context, lane string) error
 }
 
 var (
@@ -268,10 +273,17 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []by
 		// challenged the crawler on 2 Dec 2026 and the short back-off kept
 		// sending it about 30 requests a minute. Tasks for the lane meanwhile
 		// go back to the queue without counting as failures (BusyError).
-		c.Limiter.Penalize(context.WithoutCancel(ctx), domain, challengeBackoff)
+		// Each challenge in a row doubles the rest (Limiter.Rest).
+		rest, err := c.Limiter.Rest(context.WithoutCancel(ctx), domain)
+		if err != nil || rest <= 0 {
+			rest = challengeBackoff
+			c.Limiter.Penalize(context.WithoutCancel(ctx), domain, rest)
+		}
 		io.Copy(io.Discard, io.LimitReader(res.Body, 1<<16))
-		return nil, &RetryableError{Status: res.StatusCode, After: challengeBackoff, Err: fmt.Errorf("bot challenge (http %d)", res.StatusCode)}
+		return nil, &RetryableError{Status: res.StatusCode, After: rest, Err: fmt.Errorf("bot challenge (http %d)", res.StatusCode)}
 	}
+	// Any answer that is not a challenge means the lane lets us through again.
+	c.Limiter.Recovered(context.WithoutCancel(ctx), domain)
 	if res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500 {
 		after := retryAfter(res.Header.Get("Retry-After"))
 		// Slow the whole domain down for every worker, not just this one.
@@ -295,7 +307,8 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, payload []by
 	}, nil
 }
 
-// challengeBackoff is how long a lane rests after a bot challenge.
+// challengeBackoff is how long a lane rests after a bot challenge when the
+// limiter cannot record it (Limiter.Rest failed).
 const challengeBackoff = 30 * time.Minute
 
 // challenged reports a CDN bot challenge (Cloudflare marks it with the
