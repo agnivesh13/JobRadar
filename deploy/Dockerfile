@@ -41,4 +41,6 @@ COPY --from=build /out/jobradar /usr/local/bin/jobradar
 COPY --from=web /web/dist-static /app/site
 COPY deploy/pages/ /app/pages/
 USER node
+# wrangler writes .wrangler/tmp in the working directory.
+WORKDIR /home/node
 ENTRYPOINT ["sh", "/app/pages/publish.sh"]
