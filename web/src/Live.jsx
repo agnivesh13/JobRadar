@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { Badge, Button, ErrorNote } from './ui'
+import { Badge, Button, ErrorNote, timeAgo } from './ui'
 
 const MAX_LINES = 500
 
@@ -60,11 +60,12 @@ export function EventLine({ e }) {
   )
 }
 
-function Counter({ label, value, tone = 'text-slate-900' }) {
+function Counter({ label, value, tone = 'text-slate-900', note }) {
   return (
     <div className="rounded-lg bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value ?? '—'}</p>
+      {note && <p className="mt-0.5 text-xs text-slate-400">{note}</p>}
     </div>
   )
 }
@@ -82,11 +83,13 @@ export default function Live() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-7">
         <Counter label="Pages fetched" value={c?.pages_fetched} />
         <Counter label="Jobs found" value={c?.jobs_found} />
         <Counter label="New matches" value={c?.matches} tone="text-indigo-700" />
         <Counter label="Errors" value={c?.errors} tone={c?.errors ? 'text-rose-700' : 'text-slate-900'} />
+        <Counter label="Due to crawl" value={status?.due}
+          note={status?.due > 0 && status?.due_since ? `oldest due ${timeAgo(status.due_since)}` : status ? 'all caught up' : null} />
         <Counter label="Queue depth" value={status?.queue_depth} />
         <Counter label="Active workers" value={workers} />
       </div>

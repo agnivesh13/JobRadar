@@ -34,6 +34,8 @@ x-app: &app
 services:
   postgres:
     image: postgres:16
+    # Room for every worker's pool (12 each) with the parallel settings.
+    command: ["postgres", "-c", "max_connections=200"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: jobradar
@@ -149,7 +151,8 @@ services:
       target: renderer
     command: ["renderer"]
     profiles: ["render"]
-    mem_limit: 1g
+    # Four Chrome tabs (RENDERER_TABS) at a few hundred MB each.
+    mem_limit: 2g
 
 volumes:
   pgdata:

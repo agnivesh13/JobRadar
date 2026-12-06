@@ -93,6 +93,8 @@ func DisplayName(boardType, token string) string {
 	case model.BoardPyjamaHR:
 		name, _, _ := strings.Cut(token, "/")
 		return name
+	case model.BoardZohoRecruit:
+		return strings.SplitN(token, ".", 2)[0]
 	case model.BoardZappyhire:
 		if h, ok := zappyhireHosts[strings.ToLower(token)]; ok {
 			return h.name

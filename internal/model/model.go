@@ -21,6 +21,7 @@ const (
 	BoardSitemap         = "sitemap" // a job list read from the sitemap, one HTML page per job
 	BoardPyjamaHR        = "pyjamahr"
 	BoardZappyhire       = "zappyhire"
+	BoardZohoRecruit     = "zohorecruit"
 	BoardCustom          = "custom"
 	BoardUnknown         = "unknown"
 )

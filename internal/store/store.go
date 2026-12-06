@@ -36,6 +36,12 @@ func open(ctx context.Context, url string, readOnly bool) (*Store, error) {
 	if readOnly {
 		cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	}
+	// pgx's default is one connection per CPU (20 on the laptop) for each of
+	// about a dozen processes, past Postgres's limit. Queries here are short;
+	// a worker never holds a connection while it waits for a domain's slot.
+	if !strings.Contains(url, "pool_max_conns") {
+		cfg.MaxConns = 12
+	}
 	var lastErr error
 	for attempt := 0; attempt < 30; attempt++ {
 		pool, err := pgxpool.NewWithConfig(ctx, cfg)

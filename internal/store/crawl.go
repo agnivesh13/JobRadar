@@ -265,6 +265,22 @@ func (s *Store) DueCompanies(ctx context.Context, limit int) ([]DueCompany, erro
 	})
 }
 
+// DueSummary counts companies waiting for a crawl (the same rule as
+// DueCompanies, without the limit) and how overdue the oldest one is: after
+// the laptop has been off, this is the catch-up list, worked through oldest
+// first.
+func (s *Store) DueSummary(ctx context.Context) (due int, oldest *time.Time, err error) {
+	err = s.Pool.QueryRow(ctx, `
+		SELECT count(*), min(last_crawled_at + crawl_interval)
+		FROM companies
+		WHERE status = 'active' AND board_type <> 'unknown'
+		  AND (force_next OR (
+		        (not_before IS NULL OR not_before <= now())
+		    AND (last_crawled_at IS NULL OR last_crawled_at + crawl_interval <= now())
+		    AND (scheduled_at IS NULL OR scheduled_at + make_interval(mins => 15 * power(2, LEAST(fail_count, 6))::int) <= now())))`).Scan(&due, &oldest)
+	return due, oldest, err
+}
+
 // MarkScheduled records that a company's crawl task is in the queue.
 // fail_count goes up here and back to zero when the crawl finishes, so a
 // crawl that vanishes (dead-lettered, lost) backs off by itself.

@@ -146,7 +146,9 @@ type liveStatus struct {
 	Since      time.Time      `json:"since"`
 	Queue      map[string]int `json:"queue"`
 	QueueDepth int            `json:"queue_depth"`
-	Workers    map[string]int `json:"workers"` // service -> live instances
+	Due        int            `json:"due"`       // companies waiting for a crawl
+	DueSince   *time.Time     `json:"due_since"` // when the oldest of them fell due
+	Workers    map[string]int `json:"workers"`   // service -> live instances
 	Busy       int            `json:"busy"`
 	Paused     bool           `json:"paused"`
 	IntervalMS int64          `json:"interval_ms"`
@@ -174,6 +176,7 @@ func (s *Server) status(ctx context.Context) liveStatus {
 	}
 	h.mu.Unlock()
 	ctl := s.Deps.Control()
+	st.Due, st.DueSince, _ = s.Deps.Store.DueSummary(ctx)
 	st.Paused, st.IntervalMS, st.MinMS = ctl.Paused(), ctl.Interval().Milliseconds(), s.Deps.Cfg.DomainInterval.Milliseconds()
 	return st
 }

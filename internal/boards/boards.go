@@ -73,6 +73,8 @@ func FeedURL(boardType, token string) (string, error) {
 		return pyjamahrListURL(name, uuid, 1), nil
 	case model.BoardZappyhire:
 		return zappyhireFeedURL(strings.ToLower(token))
+	case model.BoardZohoRecruit:
+		return zohoRecruitFeedURL(strings.ToLower(token))
 	}
 	return "", fmt.Errorf("no feed for board type %q", boardType)
 }
@@ -95,7 +97,7 @@ func Parse(boardType string, body []byte) ([]model.RawJob, error) {
 // Feed reports whether a board is read as one JSON feed per company.
 func Feed(boardType string) bool {
 	switch boardType {
-	case model.BoardGreenhouse, model.BoardLever, model.BoardAshby, model.BoardKeka, model.BoardAtlassian, model.BoardZappyhire:
+	case model.BoardGreenhouse, model.BoardLever, model.BoardAshby, model.BoardKeka, model.BoardAtlassian, model.BoardZappyhire, model.BoardZohoRecruit:
 		return true
 	}
 	return false
@@ -112,6 +114,8 @@ func ParseFeed(boardType, feedURL string, body []byte) ([]model.RawJob, error) {
 		return parseKeka(body, feedURL)
 	case model.BoardZappyhire:
 		return parseZappyhire(body, feedURL)
+	case model.BoardZohoRecruit:
+		return parseZohoRecruit(body, feedURL)
 	}
 	return Parse(boardType, body)
 }
@@ -158,6 +162,7 @@ var detectors = []struct {
 	{board: model.BoardOracle, re: oracleRe, token: oracleToken},
 	{board: model.BoardPhenom, re: phenomRe, token: phenomToken},
 	{board: model.BoardPyjamaHR, re: pyjamahrRe, token: pyjamahrToken},
+	{board: model.BoardZohoRecruit, re: zohoRecruitRe, token: zohoRecruitToken},
 	{board: model.BoardZappyhire, re: zappyhireRe, token: lowerToken},
 	{board: model.BoardSitemap, re: sitemapRe, token: lowerToken},
 }

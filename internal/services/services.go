@@ -29,7 +29,7 @@ import (
 // Back-pressure limits: the scheduler stops adding work while a later stage
 // is this far behind, instead of filling the queue.
 const (
-	maxFetchBacklog   = 300
+	maxFetchBacklog   = 600
 	maxExtractBacklog = 50
 	maxScoreBacklog   = 5000
 	schedulerLockID   = 7_201_602
