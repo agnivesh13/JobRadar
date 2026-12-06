@@ -75,7 +75,8 @@ export default function PublicApp() {
       </header>
       <div className="mx-auto max-w-7xl px-4 py-5 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6">
         <aside className="hidden lg:block">
-          <div className="sticky top-4"><Activity /></div>
+          {/* Never taller than the window: the list scrolls inside the panel. */}
+          <div className="sticky top-4 flex max-h-[calc(100vh-2rem)]"><Activity /></div>
         </aside>
         <main className="min-w-0">
           <details className="mb-4 rounded-lg bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200 lg:hidden">
@@ -107,9 +108,10 @@ function Activity({ bare = false }) {
   }, [])
   const body = (
     <>
-      {!bare && <h2 className="text-sm font-semibold text-slate-900">Crawl activity</h2>}
+      {!bare && <h2 className="shrink-0 text-sm font-semibold text-slate-900">Crawl activity</h2>}
       {!data && <p className="mt-2 text-xs text-slate-400">Loading…</p>}
       {data && (
+        <div className={bare ? '' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain pl-1.5 pr-1'}>
         <ol className="relative mt-3 space-y-3 border-l border-slate-200 pl-4">
           {data.now.map((name) => (
             <li key={'now-' + name} className="relative">
@@ -129,11 +131,12 @@ function Activity({ bare = false }) {
           ))}
           {data.now.length === 0 && data.recent.length === 0 && <li className="text-xs text-slate-400">No crawls yet.</li>}
         </ol>
+        </div>
       )}
-      <p className="mt-3 text-xs text-slate-400">Last {data?.recent.length || 20} companies checked. Older ones drop off automatically.</p>
+      <p className="mt-3 shrink-0 text-xs text-slate-400">Last {data?.recent.length || 20} companies checked. Older ones drop off automatically.</p>
     </>
   )
-  return bare ? body : <div className="rounded-lg bg-white px-4 py-4 shadow-sm ring-1 ring-slate-200">{body}</div>
+  return bare ? body : <div className="flex min-h-0 w-full flex-col rounded-lg bg-white px-4 py-4 shadow-sm ring-1 ring-slate-200">{body}</div>
 }
 
 function Board({ stats, marks, setMark }) {
