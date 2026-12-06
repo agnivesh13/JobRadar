@@ -45,6 +45,8 @@ func Defaults() Settings {
 			"product manager", "operations", "ops", "consultant", "support", "insurance", "grc", "it systems", "helpdesk",
 			// Telecom field and site roles (Jio's tower, fibre and maintenance postings).
 			"field engineer", "fiber", "fibre", "fttx", "tower", "maintenance", "diploma", "project control",
+			// Network operations support tiers and site construction (Jio's L1/L2 and GET postings).
+			"l1 engineer", "l2 engineer", "l3 engineer", "construction",
 		},
 		Experience: []string{"intern", "new_grad", "junior"},
 		Locations:  []string{"hyderabad", "bangalore", "remote india"},
