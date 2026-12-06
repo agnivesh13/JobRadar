@@ -203,6 +203,36 @@ function MarkButtons({ job, mark, setMark }) {
   )
 }
 
+// Copies a job's link (its page on the company's site) for sharing in a
+// group chat. navigator.clipboard needs https or localhost; the textarea
+// fallback covers older browsers.
+function CopyLink({ url, className = '' }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async (e) => {
+    e.stopPropagation()
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {
+      const t = document.createElement('textarea')
+      t.value = url
+      t.style.position = 'fixed'
+      t.style.opacity = '0'
+      document.body.appendChild(t)
+      t.select()
+      try { document.execCommand('copy') } catch { /* nothing else to try */ }
+      t.remove()
+    }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+  return (
+    <button type="button" onClick={copy} aria-label="Copy the job's link"
+      className={`text-sm font-medium ${copied ? 'text-emerald-600' : 'text-slate-500 hover:text-slate-700'} ${className}`}>
+      {copied ? '✓ Copied' : 'Copy link'}
+    </button>
+  )
+}
+
 function JobCard({ job: j, mark, setMark, onOpen }) {
   const salary = formatSalary(j)
   return (
@@ -224,8 +254,11 @@ function JobCard({ job: j, mark, setMark, onOpen }) {
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <MarkButtons job={j} mark={mark} setMark={setMark} />
-        <a href={j.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}
-          className="text-sm font-medium text-indigo-600 hover:underline">Company page ↗</a>
+        <span className="flex items-center gap-4">
+          <CopyLink url={j.url} />
+          <a href={j.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}
+            className="text-sm font-medium text-indigo-600 hover:underline">Company page ↗</a>
+        </span>
       </div>
     </li>
   )
@@ -249,8 +282,11 @@ function MyList({ items, setMark, onOpen }) {
           {job.location && <p className="mt-1 text-sm text-slate-600">{job.location}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <MarkButtons job={job} mark={mark} setMark={setMark} />
-            <a href={job.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}
-              className="text-sm font-medium text-indigo-600 hover:underline">Company page ↗</a>
+            <span className="flex items-center gap-4">
+              <CopyLink url={job.url} />
+              <a href={job.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}
+                className="text-sm font-medium text-indigo-600 hover:underline">Company page ↗</a>
+            </span>
           </div>
         </li>
       ))}
@@ -288,6 +324,7 @@ function PublicDrawer({ id, mark, setMark, onClose }) {
           <>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <a href={job.url} target="_blank" rel="noreferrer noopener" className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500">Apply on company page ↗</a>
+              <CopyLink url={job.url} className="px-1" />
               {job.alt_urls?.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer noopener" className="text-sm text-indigo-600 hover:underline">Other link {i + 1} ↗</a>)}
               {job.closed && <Badge className="bg-slate-100 text-slate-500 ring-slate-200">posting closed</Badge>}
             </div>
